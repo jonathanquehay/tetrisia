@@ -1,0 +1,238 @@
+import { COLORS, SHAPES, getCells } from './pieces.js';
+
+const BACKGROUND_TOP = '#0b1220';
+const BACKGROUND_BOTTOM = '#05070d';
+const GRID_LINE = 'rgba(148, 163, 184, 0.09)';
+const FALLBACK_COLOR = '#94a3b8';
+
+function getPixelRatio() {
+  const ratio = globalThis.devicePixelRatio;
+  return Math.min(Math.max(Number.isFinite(ratio) ? ratio : 1, 1), 2);
+}
+
+function parseColor(color) {
+  const hex = color.replace('#', '');
+  const value = hex.length === 3
+    ? hex.split('').map((part) => part + part).join('')
+    : hex.padEnd(6, '0');
+  return [
+    parseInt(value.slice(0, 2), 16),
+    parseInt(value.slice(2, 4), 16),
+    parseInt(value.slice(4, 6), 16),
+  ];
+}
+
+function mix(color, [tr, tg, tb], amount) {
+  const [r, g, b] = parseColor(color);
+  const blend = (from, to) => Math.round(from + (to - from) * amount);
+  return `rgb(${blend(r, tr)} ${blend(g, tg)} ${blend(b, tb)})`;
+}
+
+function lighten(color, amount) {
+  return mix(color, [255, 255, 255], amount);
+}
+
+function darken(color, amount) {
+  return mix(color, [0, 0, 0], amount);
+}
+
+function roundedRect(ctx, x, y, width, height, radius) {
+  const r = Math.max(0, Math.min(radius, width / 2, height / 2));
+  ctx.beginPath();
+  if (typeof ctx.roundRect === 'function') {
+    ctx.roundRect(x, y, width, height, r);
+    return;
+  }
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + width, y, x + width, y + height, r);
+  ctx.arcTo(x + width, y + height, x, y + height, r);
+  ctx.arcTo(x, y + height, x, y, r);
+  ctx.arcTo(x, y, x + width, y, r);
+  ctx.closePath();
+}
+
+function drawCell(ctx, x, y, size, color) {
+  const inset = Math.max(1, Math.round(size * 0.055));
+  const px = x + inset;
+  const py = y + inset;
+  const inner = size - inset * 2;
+  const radius = Math.max(2, size * 0.16);
+
+  ctx.save();
+
+  roundedRect(ctx, px, py, inner, inner, radius);
+  const gradient = ctx.createLinearGradient(px, py, px + inner, py + inner);
+  gradient.addColorStop(0, lighten(color, 0.42));
+  gradient.addColorStop(0.48, color);
+  gradient.addColorStop(1, darken(color, 0.32));
+  ctx.fillStyle = gradient;
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(2, 6, 23, 0.6)';
+  ctx.lineWidth = Math.max(1, size * 0.045);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(px + radius, py + Math.max(1, size * 0.075));
+  ctx.lineTo(px + inner - radius, py + Math.max(1, size * 0.075));
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+  ctx.lineWidth = Math.max(1, size * 0.065);
+  ctx.lineCap = 'round';
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+function drawGhostCell(ctx, x, y, size, color) {
+  const inset = Math.max(2, Math.round(size * 0.11));
+  const inner = size - inset * 2;
+
+  ctx.save();
+  roundedRect(ctx, x + inset, y + inset, inner, inner, Math.max(2, size * 0.14));
+  ctx.globalAlpha = 0.13;
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.globalAlpha = 0.62;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(1.5, size * 0.055);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function prepareCanvas(canvas, width, height) {
+  const ratio = getPixelRatio();
+  canvas.width = Math.round(width * ratio);
+  canvas.height = Math.round(height * ratio);
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  return ctx;
+}
+
+// El backing store sigue al tamaño CSS para que el canvas se vea nítido en móvil.
+function applyCanvasSize(canvas, ctx, cssWidth, cssHeight, width, height) {
+  const ratio = getPixelRatio();
+  const pixelWidth = Math.max(1, Math.round(cssWidth * ratio));
+  const pixelHeight = Math.max(1, Math.round(cssHeight * ratio));
+  if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+    canvas.width = pixelWidth;
+    canvas.height = pixelHeight;
+  }
+  ctx.setTransform(pixelWidth / width, 0, 0, pixelHeight / height, 0, 0);
+  return ratio;
+}
+
+export function createBoardRenderer(canvas, { cellSize = 30, columns = 10, rows = 20 } = {}) {
+  const width = columns * cellSize;
+  const height = rows * cellSize;
+  const ctx = prepareCanvas(canvas, width, height);
+
+  function drawBackground() {
+    const gradient = ctx.createLinearGradient(0, 0, 0, height);
+    gradient.addColorStop(0, BACKGROUND_TOP);
+    gradient.addColorStop(1, BACKGROUND_BOTTOM);
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, width, height);
+
+    const glow = ctx.createRadialGradient(
+      width / 2,
+      height * 0.12,
+      0,
+      width / 2,
+      height * 0.12,
+      height * 0.8,
+    );
+    glow.addColorStop(0, 'rgba(56, 189, 248, 0.1)');
+    glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, width, height);
+
+    ctx.strokeStyle = GRID_LINE;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let col = 1; col < columns; col += 1) {
+      const x = col * cellSize + 0.5;
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, height);
+    }
+    for (let row = 1; row < rows; row += 1) {
+      const y = row * cellSize + 0.5;
+      ctx.moveTo(0, y);
+      ctx.lineTo(width, y);
+    }
+    ctx.stroke();
+  }
+
+  function draw(game) {
+    ctx.clearRect(0, 0, width, height);
+    drawBackground();
+
+    for (let y = 0; y < rows; y += 1) {
+      const row = game.board.grid[y];
+      for (let x = 0; x < columns; x += 1) {
+        const type = row[x];
+        if (type) {
+          drawCell(ctx, x * cellSize, y * cellSize, cellSize, COLORS[type] ?? FALLBACK_COLOR);
+        }
+      }
+    }
+
+    if (!game.active) return;
+
+    const color = COLORS[game.active.type] ?? FALLBACK_COLOR;
+    const cells = getCells(game.active);
+    const ghostY = game.getGhostY();
+
+    if (ghostY !== null) {
+      const offset = ghostY - game.active.y;
+      if (offset > 0) {
+        for (const cell of cells) {
+          drawGhostCell(ctx, cell.x * cellSize, (cell.y + offset) * cellSize, cellSize, color);
+        }
+      }
+    }
+
+    for (const cell of cells) {
+      if (cell.y >= 0) {
+        drawCell(ctx, cell.x * cellSize, cell.y * cellSize, cellSize, color);
+      }
+    }
+  }
+
+  function resize(cssWidth, cssHeight) {
+    if (!(cssWidth > 0) || !(cssHeight > 0)) return;
+    applyCanvasSize(canvas, ctx, cssWidth, cssHeight, width, height);
+  }
+
+  return { draw, resize, width, height, columns, rows, cellSize };
+}
+
+export function createPreviewRenderer(canvas, { cellSize = 22, columns = 4, rows = 4 } = {}) {
+  const width = columns * cellSize;
+  const height = rows * cellSize;
+  const ctx = prepareCanvas(canvas, width, height);
+
+  function draw(type) {
+    ctx.clearRect(0, 0, width, height);
+    if (!type || !SHAPES[type]) return;
+
+    const cells = SHAPES[type][0];
+    const xs = cells.map(([x]) => x);
+    const ys = cells.map(([, y]) => y);
+    const minX = Math.min(...xs);
+    const maxX = Math.max(...xs);
+    const minY = Math.min(...ys);
+    const maxY = Math.max(...ys);
+    const pieceWidth = maxX - minX + 1;
+    const pieceHeight = maxY - minY + 1;
+
+    const offsetX = (columns - pieceWidth) / 2 - minX;
+    const offsetY = (rows - pieceHeight) / 2 - minY;
+    const color = COLORS[type] ?? FALLBACK_COLOR;
+
+    for (const [x, y] of cells) {
+      drawCell(ctx, (x + offsetX) * cellSize, (y + offsetY) * cellSize, cellSize, color);
+    }
+  }
+
+  return { draw, width, height, columns, rows, cellSize };
+}

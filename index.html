@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="data:,">
+  <title>Tetris</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app">
+    <header class="masthead">
+      <h1>Tetris</h1>
+      <p class="tagline">SRS · 7-bag · canvas</p>
+    </header>
+
+    <div class="layout">
+      <section class="board-area">
+        <section class="playfield" aria-label="Tablero de juego">
+          <canvas id="board" width="300" height="600" aria-label="Tablero de Tetris de 10 por 20"></canvas>
+          <canvas id="effects" width="300" height="600" aria-hidden="true"></canvas>
+          <div class="overlay" id="overlay" role="alert" hidden>
+            <p class="overlay__title">Game Over</p>
+            <p class="overlay__score">Puntuación <strong id="final-score">0</strong></p>
+            <p class="overlay__hint">Pulsa <kbd>R</kbd> o toca Reiniciar</p>
+            <button type="button" class="overlay__restart" id="restart-button">Reiniciar</button>
+          </div>
+        </section>
+      </section>
+
+      <aside class="panel" aria-label="Información de la partida">
+        <dl class="stats">
+          <div class="stat stat--wide">
+            <dt class="stat__label">Puntos</dt>
+            <dd class="stat__value" data-score>0</dd>
+          </div>
+          <div class="stat">
+            <dt class="stat__label">Nivel</dt>
+            <dd class="stat__value" data-level>1</dd>
+          </div>
+          <div class="stat">
+            <dt class="stat__label">Líneas</dt>
+            <dd class="stat__value" data-lines>0</dd>
+          </div>
+        </dl>
+
+        <div class="previews">
+          <section class="card" id="next-card" aria-label="Siguiente pieza">
+            <h2 class="card__title">Siguiente</h2>
+            <canvas id="next" width="88" height="88" aria-label="Vista previa de la siguiente pieza"></canvas>
+          </section>
+
+          <section class="card" id="hold-card" aria-label="Pieza reservada">
+            <h2 class="card__title">Hold</h2>
+            <canvas id="hold" width="88" height="88" aria-label="Vista previa de la pieza reservada"></canvas>
+          </section>
+        </div>
+
+        <button type="button" class="sound-toggle" id="sound-toggle"
+                aria-pressed="false" aria-label="Silenciar sonido">
+          <span class="sound-toggle__icon" aria-hidden="true">
+            <svg class="sound-toggle__on" viewBox="0 0 24 24" fill="none"
+                 stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 9h4l5-4v14l-5-4H4z"></path>
+              <path d="M16.5 8.5a5 5 0 0 1 0 7"></path>
+              <path d="M19 6a8.5 8.5 0 0 1 0 12"></path>
+            </svg>
+            <svg class="sound-toggle__off" viewBox="0 0 24 24" fill="none"
+                 stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 9h4l5-4v14l-5-4H4z"></path>
+              <path d="m16 9 5 6"></path>
+              <path d="m21 9-5 6"></path>
+            </svg>
+          </span>
+          <span class="sound-toggle__label">Sonido</span>
+        </button>
+
+        <section class="card controls-card" aria-label="Controles">
+          <h2 class="card__title">Controles</h2>
+          <ul class="controls">
+            <li><span>Mover</span><span><kbd>←</kbd><kbd>→</kbd></span></li>
+            <li><span>Soft drop</span><kbd>↓</kbd></li>
+            <li><span>Rotar</span><span><kbd>↑</kbd><kbd>X</kbd><kbd>Z</kbd></span></li>
+            <li><span>Hard drop</span><kbd>Espacio</kbd></li>
+            <li><span>Hold</span><span><kbd>C</kbd><kbd>Shift</kbd></span></li>
+            <li><span>Silencio</span><kbd>M</kbd></li>
+          </ul>
+        </section>
+      </aside>
+
+      <section class="touch-controls" id="touch-controls" aria-label="Controles táctiles">
+        <div class="touch-row touch-row--actions">
+          <button type="button" class="touch-btn" data-action="hold" aria-label="Guardar pieza">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="7" y="7" width="10" height="10" rx="2"></rect>
+              <path d="M4 9V6a2 2 0 0 1 2-2h3"></path>
+              <path d="M20 15v3a2 2 0 0 1-2 2h-3"></path>
+            </svg>
+            <span class="touch-btn__label">Hold</span>
+          </button>
+          <button type="button" class="touch-btn" data-action="rotate-ccw" aria-label="Rotar en sentido antihorario">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 12a8 8 0 1 0 2.34-5.66"></path>
+              <path d="M4 4v5h5"></path>
+            </svg>
+            <span class="touch-btn__label">Anti</span>
+          </button>
+          <button type="button" class="touch-btn" data-action="rotate-cw" aria-label="Rotar en sentido horario">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 12a8 8 0 1 1-2.34-5.66"></path>
+              <path d="M20 4v5h-5"></path>
+            </svg>
+            <span class="touch-btn__label">Hora</span>
+          </button>
+          <button type="button" class="touch-btn touch-btn--accent" data-action="harddrop" aria-label="Caída rápida">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 4v10"></path>
+              <path d="m7 10 5 5 5-5"></path>
+              <path d="M5 20h14"></path>
+            </svg>
+            <span class="touch-btn__label">Soltar</span>
+          </button>
+        </div>
+        <div class="touch-row touch-row--move">
+          <button type="button" class="touch-btn" data-action="left" aria-label="Mover a la izquierda">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M15 5 8 12l7 7"></path>
+            </svg>
+            <span class="touch-btn__label">Izq</span>
+          </button>
+          <button type="button" class="touch-btn" data-action="softdrop" aria-label="Bajar suave">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 5v10"></path>
+              <path d="m7 10 5 5 5-5"></path>
+            </svg>
+            <span class="touch-btn__label">Bajar</span>
+          </button>
+          <button type="button" class="touch-btn" data-action="right" aria-label="Mover a la derecha">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m9 5 7 7-7 7"></path>
+            </svg>
+            <span class="touch-btn__label">Der</span>
+          </button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <noscript>Este juego necesita JavaScript para funcionar.</noscript>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

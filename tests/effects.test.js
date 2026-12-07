@@ -1,0 +1,227 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createEffects } from '../js/effects.js';
+
+function createStubCanvas() {
+  const gradient = { addColorStop() {} };
+  const stats = { fillRect: 0, stroke: 0, drawImage: 0, roundRect: 0 };
+  const ctx = {
+    globalAlpha: 1,
+    globalCompositeOperation: 'source-over',
+    fillStyle: '#000',
+    strokeStyle: '#000',
+    lineWidth: 1,
+    lineCap: 'butt',
+    shadowColor: '#000',
+    shadowBlur: 0,
+    setTransform() {},
+    clearRect() {},
+    save() {},
+    restore() {},
+    beginPath() {},
+    roundRect() {
+      stats.roundRect += 1;
+    },
+    moveTo() {},
+    lineTo() {},
+    arcTo() {},
+    closePath() {},
+    translate() {},
+    rotate() {},
+    stroke() {
+      stats.stroke += 1;
+    },
+    fillRect() {
+      stats.fillRect += 1;
+    },
+    drawImage() {
+      stats.drawImage += 1;
+    },
+    createLinearGradient() {
+      return gradient;
+    },
+    createRadialGradient() {
+      return gradient;
+    },
+  };
+  return {
+    width: 0,
+    height: 0,
+    stats,
+    getContext() {
+      return ctx;
+    },
+  };
+}
+
+function createFakeGame() {
+  return {
+    status: 'playing',
+    active: { type: 'T', x: 3, y: 5, rotation: 0 },
+    ghostY: 10,
+    getGhostY() {
+      return this.ghostY;
+    },
+  };
+}
+
+const CELLS = [
+  { x: 4, y: 5 },
+  { x: 3, y: 6 },
+  { x: 4, y: 6 },
+  { x: 5, y: 6 },
+];
+
+test('el bloqueo emite partículas y no modifica el juego', () => {
+  const canvas = createStubCanvas();
+  const effects = createEffects(canvas, { maxParticles: 120 });
+  const game = createFakeGame();
+  const snapshot = JSON.stringify(game);
+
+  effects.syncGhost(game);
+  effects.handle('lock', { type: 'T', cells: CELLS });
+  effects.update(16);
+  effects.draw();
+
+  const count = effects.getParticleCount();
+  assert.ok(count > 0 && count <= 16, `partículas de bloqueo: ${count}`);
+  assert.equal(JSON.stringify(game), snapshot);
+  assert.deepEqual(effects.getQuality().width, 300);
+});
+
+test('el hard drop sin distancia no genera partículas', () => {
+  const effects = createEffects(createStubCanvas(), { maxParticles: 80 });
+  const game = createFakeGame();
+
+  effects.syncGhost(game);
+  effects.handle('harddrop', { type: 'T', cells: CELLS, distance: 0 });
+  effects.update(16);
+
+  assert.equal(effects.getParticleCount(), 0);
+});
+
+test('la disolución respeta el pool y reset la vacía', () => {
+  const effects = createEffects(createStubCanvas(), { maxParticles: 100 });
+  const rows = [16, 17, 18, 19];
+  const colors = rows.map(() => Array(10).fill('I'));
+
+  for (let i = 0; i < 8; i += 1) {
+    effects.handle('lines', { rows, colors, count: 4 });
+    effects.update(16);
+  }
+  effects.draw();
+
+  assert.ok(effects.getParticleCount() <= 100);
+  assert.equal(effects.getQuality().maxParticles, 100);
+
+  effects.reset();
+  assert.equal(effects.getParticleCount(), 0);
+});
+
+test('reduced motion desactiva partículas y estela', () => {
+  const original = globalThis.matchMedia;
+  globalThis.matchMedia = () => ({
+    matches: true,
+    addEventListener() {},
+    removeEventListener() {},
+  });
+
+  try {
+    const effects = createEffects(createStubCanvas());
+    effects.handle('lock', { type: 'I', cells: CELLS });
+    effects.handle('harddrop', { type: 'I', cells: CELLS, distance: 8 });
+    effects.update(16);
+    effects.draw();
+
+    assert.equal(effects.getParticleCount(), 0);
+    assert.equal(effects.getQuality().reduced, true);
+  } finally {
+    if (original === undefined) delete globalThis.matchMedia;
+    else globalThis.matchMedia = original;
+  }
+});
+
+test('el halo de la fantasma cubre las cuatro celdas en un solo trazo', () => {
+  const canvas = createStubCanvas();
+  const effects = createEffects(canvas);
+  effects.syncGhost(createFakeGame());
+  effects.draw();
+
+  // 4 celdas x 2 pasadas del halo: si el path se resetea por celda, baja.
+  assert.equal(canvas.stats.roundRect, 8);
+});
+
+test('cada evento respeta su presupuesto de emisión', () => {
+  const effects = createEffects(createStubCanvas(), { maxParticles: 500 });
+  const rows = [16, 17, 18, 19];
+  const colors = rows.map(() => Array(10).fill('I'));
+
+  effects.handle('lines', { rows, colors, count: 4 });
+  const afterLines = effects.getParticleCount();
+  assert.ok(afterLines <= 120, `disolución: ${afterLines}`);
+
+  effects.handle('lock', { type: 'T', cells: CELLS });
+  const afterLock = effects.getParticleCount();
+  assert.ok(afterLock - afterLines <= 32, `bloqueo: ${afterLock - afterLines}`);
+});
+
+test('el bloqueo emite polvo desde el borde y chispas dentro del presupuesto', () => {
+  const effects = createEffects(createStubCanvas(), { maxParticles: 200 });
+  effects.handle('lock', { type: 'T', cells: CELLS });
+
+  const count = effects.getParticleCount();
+  assert.ok(count >= 8 && count <= 32, `partículas de bloqueo: ${count}`);
+});
+
+test('el pool recicla, se vacía y se reconstruye tras reset', () => {
+  const effects = createEffects(createStubCanvas(), { maxParticles: 80 });
+  const rows = [16, 17, 18, 19];
+  const colors = rows.map(() => Array(10).fill('T'));
+
+  for (let i = 0; i < 10; i += 1) {
+    effects.handle('lines', { rows, colors, count: 4 });
+    effects.update(16);
+  }
+  assert.ok(effects.getParticleCount() <= 80);
+
+  effects.reset();
+  assert.equal(effects.getParticleCount(), 0);
+
+  effects.handle('lock', { type: 'I', cells: CELLS });
+  assert.ok(effects.getParticleCount() > 0);
+});
+
+test('las partículas mueren y liberan su hueco del pool', () => {
+  const effects = createEffects(createStubCanvas(), { maxParticles: 80 });
+  effects.handle('lock', { type: 'I', cells: CELLS });
+  assert.ok(effects.getParticleCount() > 0);
+
+  for (let i = 0; i < 60; i += 1) effects.update(16);
+  assert.equal(effects.getParticleCount(), 0);
+
+  effects.handle('lock', { type: 'I', cells: CELLS });
+  assert.ok(effects.getParticleCount() > 0);
+});
+
+test('con movimiento reducido el destello de líneas sigue dibujándose', () => {
+  const original = globalThis.matchMedia;
+  globalThis.matchMedia = () => ({
+    matches: true,
+    addEventListener() {},
+    removeEventListener() {},
+  });
+
+  try {
+    const canvas = createStubCanvas();
+    const effects = createEffects(canvas);
+    effects.handle('lines', { rows: [18, 19], colors: [Array(10).fill('I'), Array(10).fill('T')], count: 2 });
+    effects.update(16);
+    effects.draw();
+
+    assert.equal(effects.getParticleCount(), 0);
+    assert.ok(canvas.stats.fillRect >= 2, `rectángulos de destello: ${canvas.stats.fillRect}`);
+  } finally {
+    if (original === undefined) delete globalThis.matchMedia;
+    else globalThis.matchMedia = original;
+  }
+});

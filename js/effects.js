@@ -1,0 +1,792 @@
+import { COLORS, SHAPES } from './pieces.js';
+
+const FALLBACK_COLOR = '#94a3b8';
+const DEFAULT_MAX_PARTICLES = 420;
+const MAX_FLASHES = 8;
+const MAX_TRAILS = 6;
+const MAX_DELTA_MS = 50;
+const SPRITE_SIZE = 32;
+const FADE_IN = 0.08;
+
+// Presupuesto de emisión por evento: nunca se sobrepasa el pool con un solo golpe.
+const SPAWN_BUDGET = {
+  lock: 32,
+  lines: 120,
+  harddrop: 12,
+};
+
+function clamp(value, min, max) {
+  return value < min ? min : value > max ? max : value;
+}
+
+function randomBetween(min, max) {
+  return min + Math.random() * (max - min);
+}
+
+function parseColor(color) {
+  if (typeof color !== 'string') return [255, 255, 255];
+  const hex = color.replace('#', '');
+  if (hex.length === 3) {
+    return [
+      parseInt(hex[0] + hex[0], 16),
+      parseInt(hex[1] + hex[1], 16),
+      parseInt(hex[2] + hex[2], 16),
+    ];
+  }
+  if (hex.length !== 6) return [255, 255, 255];
+  const value = Number.parseInt(hex, 16);
+  if (!Number.isFinite(value)) return [255, 255, 255];
+  return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+}
+
+function rgba(color, alpha) {
+  const [r, g, b] = parseColor(color);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+function getPixelRatio() {
+  const ratio = globalThis.devicePixelRatio;
+  return clamp(Number.isFinite(ratio) ? ratio : 1, 1, 2);
+}
+
+function prepareCanvas(canvas, width, height) {
+  const ratio = getPixelRatio();
+  canvas.width = Math.round(width * ratio);
+  canvas.height = Math.round(height * ratio);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('2D canvas context is not available');
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  return { ctx, ratio };
+}
+
+// Añade un subpath sin resetear el path actual (varias celdas en un solo trazo).
+function addRoundedRect(ctx, x, y, width, height, radius) {
+  const r = Math.max(0, Math.min(radius, width / 2, height / 2));
+  if (typeof ctx.roundRect === 'function') {
+    ctx.roundRect(x, y, width, height, r);
+    return;
+  }
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + width, y, x + width, y + height, r);
+  ctx.arcTo(x + width, y + height, x, y + height, r);
+  ctx.arcTo(x, y + height, x, y, r);
+  ctx.arcTo(x, y, x + width, y, r);
+  ctx.closePath();
+}
+
+function createParticle(index) {
+  return {
+    index,
+    active: false,
+    x: 0,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    gravity: 0,
+    drag: 0,
+    life: 0,
+    maxLife: 1,
+    size: 3,
+    opacity: 1,
+    color: FALLBACK_COLOR,
+    kind: 'dust',
+    dirX: 0,
+    dirY: 1,
+    sprite: null,
+  };
+}
+
+function createFlash() {
+  return { active: false, rows: [], colors: [], life: 0, maxLife: 1 };
+}
+
+function createTrail() {
+  return {
+    active: false,
+    xs: [],
+    fromRow: 0,
+    toRow: 0,
+    life: 0,
+    maxLife: 1,
+    gradient: null,
+  };
+}
+
+export function createEffects(canvas, {
+  width = 300,
+  height = 600,
+  columns = 10,
+  rows = 20,
+  cellSize = 30,
+  container = null,
+  maxParticles = DEFAULT_MAX_PARTICLES,
+} = {}) {
+  if (!canvas || typeof canvas.getContext !== 'function') {
+    throw new Error('A valid canvas is required');
+  }
+
+  const safeMax = clamp(Math.floor(Number(maxParticles) || DEFAULT_MAX_PARTICLES), 80, 1200);
+  const { ctx } = prepareCanvas(canvas, width, height);
+  let ratio = getPixelRatio();
+
+  const particles = Array.from({ length: safeMax }, (_, index) => createParticle(index));
+  const freeStack = new Int32Array(safeMax);
+  const flashes = Array.from({ length: MAX_FLASHES }, createFlash);
+  const trails = Array.from({ length: MAX_TRAILS }, createTrail);
+  const ghost = { active: false, color: FALLBACK_COLOR, cells: [] };
+  const shake = { amplitude: 0, duration: 0, time: 0 };
+  const spriteCache = new Map();
+
+  let freeCount = 0;
+  let recycleCursor = 0;
+  let flashCursor = 0;
+  let trailCursor = 0;
+  let spawnBudget = 0;
+  let elapsed = 0;
+  let lastTransform = '';
+
+  let reduced = typeof globalThis.matchMedia === 'function'
+    && globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function resetFreeList() {
+    freeCount = particles.length;
+    for (let i = 0; i < freeCount; i += 1) freeStack[i] = i;
+  }
+
+  resetFreeList();
+
+  function acquireParticle() {
+    if (freeCount > 0) {
+      freeCount -= 1;
+      return particles[freeStack[freeCount]];
+    }
+    // Pool lleno: sobrescribe la partícula más antigua.
+    const particle = particles[recycleCursor];
+    recycleCursor = (recycleCursor + 1) % particles.length;
+    return particle;
+  }
+
+  function releaseParticle(particle) {
+    if (!particle.active) return;
+    particle.active = false;
+    if (freeCount < freeStack.length) {
+      freeStack[freeCount] = particle.index;
+      freeCount += 1;
+    }
+  }
+
+  function createSprite(color, hot) {
+    if (typeof document === 'undefined' || typeof document.createElement !== 'function') {
+      return null;
+    }
+    const key = hot ? `${color}|hot` : color;
+    const cached = spriteCache.get(key);
+    if (cached !== undefined) return cached;
+
+    const surface = document.createElement('canvas');
+    surface.width = SPRITE_SIZE;
+    surface.height = SPRITE_SIZE;
+    const spriteCtx = surface.getContext('2d');
+    if (!spriteCtx) {
+      spriteCache.set(key, null);
+      return null;
+    }
+
+    const [r, g, b] = parseColor(color);
+    const half = SPRITE_SIZE / 2;
+    const gradient = spriteCtx.createRadialGradient(half, half, 0, half, half, half);
+    gradient.addColorStop(0, hot ? 'rgba(255, 255, 255, 0.95)' : 'rgba(255, 255, 255, 0.82)');
+    gradient.addColorStop(
+      hot ? 0.3 : 0.36,
+      `rgba(${r}, ${g}, ${b}, ${hot ? 0.9 : 0.85})`,
+    );
+    gradient.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+    spriteCtx.fillStyle = gradient;
+    spriteCtx.fillRect(0, 0, SPRITE_SIZE, SPRITE_SIZE);
+
+    spriteCache.set(key, surface);
+    return surface;
+  }
+
+  function setReducedMotion(event) {
+    reduced = Boolean(event.matches);
+    if (reduced) {
+      stopShake();
+      for (const trail of trails) trail.active = false;
+      for (const particle of particles) releaseParticle(particle);
+    }
+  }
+
+  let motionQuery = null;
+  if (typeof globalThis.matchMedia === 'function') {
+    motionQuery = globalThis.matchMedia('(prefers-reduced-motion: reduce)');
+    reduced = motionQuery.matches;
+    if (typeof motionQuery.addEventListener === 'function') {
+      motionQuery.addEventListener('change', setReducedMotion);
+    } else if (typeof motionQuery.addListener === 'function') {
+      motionQuery.addListener(setReducedMotion);
+    }
+  }
+
+  function spawnParticle({
+    x,
+    y,
+    vx = 0,
+    vy = 0,
+    gravity = 0,
+    drag = 0,
+    life = 400,
+    size = 3,
+    opacity = 1,
+    color = FALLBACK_COLOR,
+    kind = 'dust',
+  }) {
+    if (spawnBudget <= 0) return null;
+    spawnBudget -= 1;
+
+    const particle = acquireParticle();
+    particle.active = true;
+    particle.x = x;
+    particle.y = y;
+    particle.vx = vx;
+    particle.vy = vy;
+    particle.gravity = gravity;
+    particle.drag = drag;
+    particle.life = life;
+    particle.maxLife = life;
+    particle.size = size;
+    particle.opacity = opacity;
+    particle.color = color;
+    particle.kind = kind;
+
+    let dirX = vx;
+    let dirY = vy;
+    if (Math.abs(dirX) < 1e-3 && Math.abs(dirY) < 1e-3) dirY = 1;
+    const length = Math.sqrt(dirX * dirX + dirY * dirY) || 1;
+    particle.dirX = dirX / length;
+    particle.dirY = dirY / length;
+    particle.sprite = createSprite(color, kind === 'spark');
+    return particle;
+  }
+
+  function addFlash(rowList, colorRows, life) {
+    const flash = flashes[flashCursor];
+    flashCursor = (flashCursor + 1) % flashes.length;
+    flash.active = true;
+    flash.rows = Array.isArray(rowList) ? [...rowList] : [];
+    flash.colors = Array.isArray(colorRows) ? colorRows : [];
+    flash.life = life;
+    flash.maxLife = life;
+  }
+
+  function addTrail(xs, fromRow, toRow, color) {
+    const trail = trails[trailCursor];
+    trailCursor = (trailCursor + 1) % trails.length;
+    trail.active = true;
+    trail.xs = [...xs];
+    trail.fromRow = fromRow;
+    trail.toRow = toRow;
+    trail.life = 210;
+    trail.maxLife = 210;
+    const y0 = fromRow * cellSize;
+    const y1 = (toRow + 1) * cellSize;
+    const gradient = ctx.createLinearGradient(0, y0, 0, y1);
+    gradient.addColorStop(0, rgba(color, 0));
+    gradient.addColorStop(0.55, rgba(color, 0.22));
+    gradient.addColorStop(1, rgba(color, 0.7));
+    trail.gradient = gradient;
+  }
+
+  function stopShake() {
+    shake.amplitude = 0;
+    shake.duration = 0;
+    shake.time = 0;
+    lastTransform = '';
+    if (container && container.style) container.style.transform = '';
+  }
+
+  function triggerShake(amplitude, duration) {
+    if (reduced || !container || amplitude <= 0 || duration <= 0) return;
+    const remaining = Math.max(0, shake.duration - shake.time);
+    const current = remaining > 0 ? shake.amplitude * (remaining / shake.duration) : 0;
+    if (amplitude < current) return;
+    shake.amplitude = amplitude;
+    shake.duration = duration;
+    shake.time = 0;
+  }
+
+  function lockBurst({ type, cells }) {
+    if (reduced || !Array.isArray(cells) || cells.length === 0) return;
+    const color = COLORS[type] ?? FALLBACK_COLOR;
+
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const cell of cells) {
+      if (cell.x < minX) minX = cell.x;
+      if (cell.x > maxX) maxX = cell.x;
+      if (cell.y > maxY) maxY = cell.y;
+    }
+
+    for (const cell of cells) {
+      const centerX = (cell.x + 0.5) * cellSize;
+      const centerY = (cell.y + 0.5) * cellSize;
+      // Normal del borde de aterrizaje: el polvo sale de la cara que toca el tablero.
+      const nx = cell.x === minX ? -1 : cell.x === maxX ? 1 : 0;
+      const ny = cell.y === maxY ? 1 : 0;
+
+      for (let i = 0; i < 3; i += 1) {
+        let dirX = nx;
+        let dirY = ny;
+        if (dirX === 0 && dirY === 0) {
+          const angle = randomBetween(0, Math.PI * 2);
+          dirX = Math.cos(angle);
+          dirY = Math.sin(angle);
+        }
+        const speed = randomBetween(26, 78);
+        spawnParticle({
+          x: centerX + dirX * cellSize * 0.32 + randomBetween(-4, 4),
+          y: centerY + dirY * cellSize * 0.32 + randomBetween(-4, 4),
+          vx: dirX * speed + randomBetween(-14, 14),
+          vy: dirY * speed - randomBetween(8, 44),
+          gravity: 780,
+          drag: 0.7,
+          life: randomBetween(260, 520),
+          size: randomBetween(2.2, 4.6),
+          opacity: 0.9,
+          color,
+          kind: Math.random() < 0.2 ? 'spark' : 'dust',
+        });
+      }
+    }
+
+    const top = cells.reduce((best, cell) => (cell.y < best.y ? cell : best), cells[0]);
+    spawnParticle({
+      x: (top.x + 0.5) * cellSize,
+      y: (top.y + 0.5) * cellSize,
+      vx: randomBetween(-18, 18),
+      vy: randomBetween(-120, -70),
+      gravity: 640,
+      drag: 0.5,
+      life: 340,
+      size: 3.4,
+      opacity: 0.85,
+      color,
+      kind: 'spark',
+    });
+  }
+
+  function dissolveLines({ rows: clearedRows, colors, count }) {
+    const rowList = Array.isArray(clearedRows) ? clearedRows : [];
+    const lineCount = Number.isFinite(count) ? count : rowList.length;
+    addFlash(rowList, colors, reduced ? 130 : 190);
+
+    if (!reduced) {
+      const colorRows = Array.isArray(colors) ? colors : [];
+      for (let r = 0; r < rowList.length; r += 1) {
+        const rowColors = Array.isArray(colorRows[r]) ? colorRows[r] : [];
+        for (let x = 0; x < rowColors.length; x += 1) {
+          const type = rowColors[x];
+          if (!type) continue;
+          const color = COLORS[type] ?? FALLBACK_COLOR;
+          const centerX = (x + 0.5) * cellSize;
+          const centerY = (rowList[r] + 0.5) * cellSize;
+          for (let i = 0; i < 3; i += 1) {
+            const spark = Math.random() < 0.18;
+            spawnParticle({
+              x: centerX + randomBetween(-cellSize * 0.35, cellSize * 0.35),
+              y: centerY + randomBetween(-cellSize * 0.3, cellSize * 0.3),
+              vx: randomBetween(-170, 170),
+              vy: randomBetween(-300, -80),
+              gravity: 940,
+              drag: 0.35,
+              life: randomBetween(380, 700),
+              size: spark ? randomBetween(2.6, 4.4) : randomBetween(3, 6),
+              opacity: 0.95,
+              color,
+              kind: spark ? 'spark' : 'dust',
+            });
+          }
+        }
+      }
+    }
+
+    if (!reduced) {
+      const amplitude = lineCount >= 4 ? 8 : Math.min(4, 1.1 + lineCount * 0.8);
+      const duration = lineCount >= 4 ? 420 : 170;
+      triggerShake(amplitude, duration);
+    }
+  }
+
+  function hardDropTrail({ type, cells, distance }) {
+    if (reduced || !Array.isArray(cells) || cells.length === 0) return;
+    if (!Number.isFinite(distance) || distance <= 0) return;
+
+    const color = COLORS[type] ?? FALLBACK_COLOR;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    const xs = [];
+
+    for (const cell of cells) {
+      if (!xs.includes(cell.x)) xs.push(cell.x);
+      minY = Math.min(minY, cell.y);
+      maxY = Math.max(maxY, cell.y);
+    }
+
+    addTrail(xs, minY, maxY + distance, color);
+    triggerShake(Math.min(6, 1.5 + distance * 0.2), 150);
+
+    const streaks = Math.min(12, 4 + Math.floor(distance / 4));
+    for (let i = 0; i < streaks; i += 1) {
+      const column = xs[Math.floor(Math.random() * xs.length)];
+      spawnParticle({
+        x: (column + 0.5) * cellSize + randomBetween(-cellSize * 0.25, cellSize * 0.25),
+        y: randomBetween(minY * cellSize, (maxY + distance + 1) * cellSize),
+        vx: randomBetween(-24, 24),
+        vy: randomBetween(80, 240),
+        gravity: 0,
+        drag: 1.4,
+        life: randomBetween(120, 220),
+        size: randomBetween(2.6, 5),
+        opacity: 0.7,
+        color,
+        kind: 'spark',
+      });
+    }
+  }
+
+  function syncGhost(game) {
+    ghost.active = false;
+    if (!game || game.status !== 'playing' || !game.active) return;
+
+    const ghostY = game.getGhostY();
+    if (ghostY === null) return;
+    const offset = ghostY - game.active.y;
+    if (offset <= 0) return;
+
+    const rotation = ((game.active.rotation % 4) + 4) % 4;
+    const shape = SHAPES[game.active.type]?.[rotation];
+    if (!shape) return;
+
+    // Sin getCells(): reutiliza los objetos del buffer de la fantasma.
+    let count = 0;
+    for (const [dx, dy] of shape) {
+      const target = ghost.cells[count] ?? { x: 0, y: 0 };
+      target.x = game.active.x + dx;
+      target.y = game.active.y + dy + offset;
+      ghost.cells[count] = target;
+      count += 1;
+    }
+    ghost.cells.length = count;
+    ghost.color = COLORS[game.active.type] ?? FALLBACK_COLOR;
+    ghost.active = true;
+  }
+
+  function updateParticles(dt) {
+    const dtSeconds = dt / 1000;
+    for (const particle of particles) {
+      if (!particle.active) continue;
+      particle.life -= dt;
+      if (particle.life <= 0) {
+        releaseParticle(particle);
+        continue;
+      }
+      particle.vy += particle.gravity * dtSeconds;
+      const damping = Math.max(0, 1 - particle.drag * dtSeconds);
+      particle.vx *= damping;
+      particle.vy *= damping;
+      particle.x += particle.vx * dtSeconds;
+      particle.y += particle.vy * dtSeconds;
+    }
+  }
+
+  function updateFlashes(dt) {
+    for (const flash of flashes) {
+      if (!flash.active) continue;
+      flash.life -= dt;
+      if (flash.life <= 0) flash.active = false;
+    }
+  }
+
+  function updateTrails(dt) {
+    for (const trail of trails) {
+      if (!trail.active) continue;
+      trail.life -= dt;
+      if (trail.life <= 0) trail.active = false;
+    }
+  }
+
+  function updateShake(dt) {
+    if (!container || shake.amplitude <= 0) return;
+    shake.time += dt;
+    if (shake.time >= shake.duration) {
+      stopShake();
+      return;
+    }
+    const decay = 1 - shake.time / shake.duration;
+    const amplitude = shake.amplitude * decay * decay;
+    const phase = shake.time * 0.09;
+    const x = Math.round(Math.sin(phase * 2.1) * amplitude * 4) / 4;
+    const y = Math.round(Math.cos(phase * 2.7) * amplitude * 0.7 * 4) / 4;
+    const next = `translate3d(${x}px, ${y}px, 0)`;
+    if (next === lastTransform) return;
+    lastTransform = next;
+    container.style.transform = next;
+  }
+
+  function update(dt) {
+    const delta = Number.isFinite(dt) && dt > 0 ? Math.min(dt, MAX_DELTA_MS) : 0;
+    elapsed = (elapsed + delta) % 1000000;
+    updateShake(delta);
+    updateFlashes(delta);
+    updateTrails(delta);
+    updateParticles(delta);
+  }
+
+  function traceGhostCells(inset) {
+    ctx.beginPath();
+    for (const cell of ghost.cells) {
+      addRoundedRect(
+        ctx,
+        cell.x * cellSize + inset,
+        cell.y * cellSize + inset,
+        cellSize - inset * 2,
+        cellSize - inset * 2,
+        Math.max(2, cellSize * 0.15),
+      );
+    }
+  }
+
+  function drawGhost() {
+    if (!ghost.active) return;
+    const pulse = reduced ? 0.3 : 0.36 + 0.14 * Math.sin(elapsed / 250);
+    const inset = 0.5;
+    ctx.save();
+    ctx.strokeStyle = ghost.color;
+    ctx.lineJoin = 'round';
+    // Halo exterior en dos pasadas (sin shadowBlur): no duplica el contorno de render.js.
+    ctx.globalAlpha = pulse * 0.3;
+    ctx.lineWidth = 7;
+    traceGhostCells(inset);
+    ctx.stroke();
+    ctx.globalAlpha = pulse * 0.7;
+    ctx.lineWidth = 2;
+    traceGhostCells(inset);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawTrails() {
+    for (const trail of trails) {
+      if (!trail.active || !trail.gradient) continue;
+      const alpha = trail.life / trail.maxLife;
+      const y = trail.fromRow * cellSize;
+      const height = (trail.toRow - trail.fromRow + 1) * cellSize;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = trail.gradient;
+      for (const column of trail.xs) {
+        ctx.fillRect(
+          column * cellSize + cellSize * 0.18,
+          y,
+          cellSize * 0.64,
+          height,
+        );
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawFlashes() {
+    for (const flash of flashes) {
+      if (!flash.active) continue;
+      const progress = Math.max(0, flash.life / flash.maxLife);
+      const alpha = 0.7 * progress;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < flash.rows.length; i += 1) {
+        const row = flash.rows[i];
+        const rowTypes = flash.colors[i];
+        let tint = '#bae6fd';
+        if (Array.isArray(rowTypes)) {
+          for (let c = 0; c < rowTypes.length; c += 1) {
+            if (rowTypes[c] && COLORS[rowTypes[c]]) {
+              tint = COLORS[rowTypes[c]];
+              break;
+            }
+          }
+        }
+        const y = row * cellSize;
+        ctx.globalAlpha = alpha * 0.75;
+        ctx.fillStyle = tint;
+        ctx.fillRect(0, y, width, cellSize);
+        ctx.globalAlpha = alpha * 0.5;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, y + cellSize * 0.3, width, cellSize * 0.4);
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawParticlePass(kind) {
+    ctx.save();
+    ctx.globalCompositeOperation = kind === 'spark' ? 'lighter' : 'source-over';
+    for (const particle of particles) {
+      if (!particle.active || particle.kind !== kind) continue;
+      const remaining = clamp(particle.life / particle.maxLife, 0, 1);
+      const progress = 1 - remaining;
+      const ramp = Math.min(1, progress / FADE_IN);
+      const fade = (1 - progress) * Math.sqrt(1 - progress);
+      const alpha = particle.opacity * ramp * fade;
+      if (alpha <= 0.01) continue;
+
+      const size = particle.size * (1 - 0.3 * progress);
+      ctx.globalAlpha = alpha;
+
+      if (kind === 'spark') {
+        if (particle.sprite && typeof ctx.drawImage === 'function') {
+          const length = size * 3.2;
+          const thickness = Math.max(1.4, size * 0.85);
+          ctx.save();
+          ctx.translate(particle.x, particle.y);
+          ctx.rotate(Math.atan2(particle.dirY, particle.dirX));
+          ctx.drawImage(particle.sprite, -length / 2, -thickness / 2, length, thickness);
+          ctx.restore();
+          continue;
+        }
+        ctx.strokeStyle = particle.color;
+        ctx.lineWidth = Math.max(1, size * 0.6);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(particle.x - particle.dirX * size * 1.6, particle.y - particle.dirY * size * 1.6);
+        ctx.lineTo(particle.x + particle.dirX * size * 1.6, particle.y + particle.dirY * size * 1.6);
+        ctx.stroke();
+        continue;
+      }
+
+      if (particle.sprite && typeof ctx.drawImage === 'function') {
+        const side = size * 2.6;
+        ctx.drawImage(particle.sprite, particle.x - side / 2, particle.y - side / 2, side, side);
+        continue;
+      }
+
+      ctx.fillStyle = particle.color;
+      ctx.fillRect(
+        particle.x - size / 2,
+        particle.y - size / 2,
+        size,
+        size,
+      );
+    }
+    ctx.restore();
+  }
+
+  function drawParticles() {
+    drawParticlePass('dust');
+    drawParticlePass('spark');
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, width, height);
+    drawGhost();
+    drawTrails();
+    drawFlashes();
+    drawParticles();
+  }
+
+  function clearTransient() {
+    for (const particle of particles) releaseParticle(particle);
+    for (const flash of flashes) flash.active = false;
+    for (const trail of trails) trail.active = false;
+  }
+
+  function reset() {
+    clearTransient();
+    stopShake();
+    ghost.active = false;
+    ghost.cells.length = 0;
+    elapsed = 0;
+    spawnBudget = 0;
+    recycleCursor = 0;
+    flashCursor = 0;
+    trailCursor = 0;
+    resetFreeList();
+  }
+
+  function handle(name, payload) {
+    spawnBudget = SPAWN_BUDGET[name] ?? 0;
+    switch (name) {
+      case 'lock':
+        lockBurst(payload ?? {});
+        break;
+      case 'lines':
+        dissolveLines(payload ?? {});
+        break;
+      case 'harddrop':
+        hardDropTrail(payload ?? {});
+        break;
+      case 'gameover':
+      case 'reset':
+        reset();
+        break;
+      default:
+        break;
+    }
+    spawnBudget = 0;
+  }
+
+  function getParticleCount() {
+    let count = 0;
+    for (const particle of particles) {
+      if (particle.active) count += 1;
+    }
+    return count;
+  }
+
+  function resize(cssWidth, cssHeight) {
+    if (!(cssWidth > 0) || !(cssHeight > 0)) return;
+    const nextRatio = getPixelRatio();
+    const pixelWidth = Math.max(1, Math.round(cssWidth * nextRatio));
+    const pixelHeight = Math.max(1, Math.round(cssHeight * nextRatio));
+    if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+      canvas.width = pixelWidth;
+      canvas.height = pixelHeight;
+    }
+    ratio = nextRatio;
+    ctx.setTransform(pixelWidth / width, 0, 0, pixelHeight / height, 0, 0);
+  }
+
+  function getQuality() {
+    return {
+      reduced,
+      dpr: ratio,
+      maxParticles: particles.length,
+      activeParticles: getParticleCount(),
+      sprites: spriteCache.size,
+      width,
+      height,
+      columns,
+      rows,
+      cellSize,
+    };
+  }
+
+  return {
+    handle,
+    syncGhost,
+    resize,
+    update,
+    draw,
+    reset,
+    getParticleCount,
+    getQuality,
+    destroy() {
+      if (!motionQuery) return;
+      if (typeof motionQuery.removeEventListener === 'function') {
+        motionQuery.removeEventListener('change', setReducedMotion);
+      } else if (typeof motionQuery.removeListener === 'function') {
+        motionQuery.removeListener(setReducedMotion);
+      }
+    },
+  };
+}
