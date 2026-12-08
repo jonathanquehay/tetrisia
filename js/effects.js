@@ -1,4 +1,4 @@
-import { COLORS, SHAPES } from './pieces.js?v=006';
+import { COLORS, SHAPES } from './pieces.js?v=007';
 
 const FALLBACK_COLOR = '#94a3b8';
 const DEFAULT_MAX_PARTICLES = 420;
@@ -132,10 +132,10 @@ function createText() {
 }
 
 const LINE_TEXT_STYLES = {
-  1: { label: 'x1', color: '#f8fafc', size: 28, scale: 1, glow: false },
-  2: { label: 'x2', color: '#fbbf24', size: 32, scale: 1.08, glow: false },
-  3: { label: 'x3', color: '#fb923c', size: 36, scale: 1.16, glow: true },
-  4: { label: 'x4 TETRIS!', color: '#ef4444', size: 40, scale: 1.24, glow: true },
+  1: { label: 'x1', color: '#f8fafc', size: 46, scale: 1, glow: false },
+  2: { label: 'x2', color: '#fbbf24', size: 54, scale: 1.06, glow: false },
+  3: { label: 'x3', color: '#fb923c', size: 62, scale: 1.12, glow: true },
+  4: { label: 'x4', suffix: 'TETRIS!', color: '#ef4444', size: 70, scale: 1.18, glow: true },
 };
 
 export function createEffects(canvas, {
@@ -451,18 +451,18 @@ export function createEffects(canvas, {
     for (let guard = 0; guard < 5; guard += 1) {
       let clash = false;
       for (const text of texts) {
-        if (text.active && Math.abs(text.startY - candidate) < 24) {
+        if (text.active && Math.abs(text.startY - candidate) < 46) {
           clash = true;
           break;
         }
       }
       if (!clash) break;
-      candidate -= 32;
+      candidate -= 56;
     }
     return clamp(candidate, cellSize, height - cellSize);
   }
 
-  function spawnText({ text, y, color, size, scale, glow = false, rise = 60 }) {
+  function spawnText({ text, y, color, size, scale, glow = false, rise = 84 }) {
     const entry = texts[textCursor];
     textCursor = (textCursor + 1) % texts.length;
     entry.active = true;
@@ -501,16 +501,29 @@ export function createEffects(canvas, {
       glow: style.glow,
     });
 
+    // El Tetris se dibuja en dos piezas para que la "x4" pueda ser enorme sin
+    // salirse del ancho del tablero.
+    if (style.suffix) {
+      spawnText({
+        text: style.suffix,
+        y: findFreeTextY(mainY - 56),
+        color: style.color,
+        size: 40,
+        scale: 1,
+        glow: true,
+      });
+    }
+
     const comboCount = Math.max(0, Math.floor(Number(combo) || 0));
     if (comboCount >= 2) {
       spawnText({
         text: `COMBO x${comboCount}`,
-        y: findFreeTextY(mainY - 34),
+        y: findFreeTextY(mainY - (style.suffix ? 112 : 44)),
         color: '#67e8f9',
-        size: 22,
+        size: 34,
         scale: 1.02,
         glow: true,
-        rise: 46,
+        rise: 64,
       });
     }
   }
@@ -778,11 +791,23 @@ export function createEffects(canvas, {
       const eased = reduced ? 0 : 1 - Math.pow(1 - progress, 3);
       const y = text.startY - text.rise * eased;
       const grow = reduced ? 1 : 0.86 + 0.24 * Math.min(1, progress / 0.4);
-      const size = Math.max(1, Math.round(text.size * text.scale * grow));
+      let size = Math.max(1, Math.round(text.size * text.scale * grow));
 
       ctx.globalAlpha = alpha;
       ctx.fillStyle = text.color;
       ctx.font = `800 ${size}px "Segoe UI", system-ui, sans-serif`;
+
+      // Los textos grandes se reducen solo lo justo para no cortarse en el
+      // ancho del tablero (sobre todo "TETRIS!" en pantallas estrechas).
+      if (typeof ctx.measureText === 'function') {
+        const maxTextWidth = Math.max(40, width - 24);
+        const measured = ctx.measureText(text.text).width;
+        if (measured > maxTextWidth) {
+          size = Math.max(1, Math.floor(size * (maxTextWidth / measured)));
+          ctx.font = `800 ${size}px "Segoe UI", system-ui, sans-serif`;
+        }
+      }
+
       ctx.shadowColor = text.glow ? text.color : 'rgba(5, 7, 13, 0.85)';
       ctx.shadowBlur = text.glow ? 20 : 8;
       ctx.fillText(text.text, text.x, y);

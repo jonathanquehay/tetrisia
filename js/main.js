@@ -1,10 +1,10 @@
-import { Game } from './game.js?v=006';
-import { createEffects } from './effects.js?v=006';
-import { createInput } from './input.js?v=006';
-import { createAudio } from './audio.js?v=006';
-import { createTouchControls } from './touch.js?v=006';
-import { createBoardRenderer, createPreviewRenderer } from './render.js?v=006';
-import { createMissionTracker } from './missions.js?v=006';
+import { Game } from './game.js?v=007';
+import { createEffects } from './effects.js?v=007';
+import { createInput } from './input.js?v=007';
+import { createAudio } from './audio.js?v=007';
+import { createTouchControls } from './touch.js?v=007';
+import { createBoardRenderer, createPreviewRenderer } from './render.js?v=007';
+import { createMissionTracker } from './missions.js?v=007';
 
 const game = new Game();
 
@@ -243,6 +243,15 @@ window.addEventListener('keydown', unlockAudio);
 window.addEventListener('pagehide', () => audio.destroy(), { once: true });
 syncSoundButton();
 
+const TINT_COUNT = 6;
+
+function syncLevelTint() {
+  if (!document.body) return;
+  const tint = (game.level - 1) % TINT_COUNT;
+  const value = String(tint);
+  if (document.body.dataset.tint !== value) document.body.dataset.tint = value;
+}
+
 function syncHud() {
   const nextType = game.queue[0] ?? null;
   const signature = [
@@ -261,6 +270,7 @@ function syncHud() {
   if (signature === hudSignature) return;
   hudSignature = signature;
 
+  syncLevelTint();
   ui.score.textContent = numberFormat.format(game.score);
   ui.level.textContent = String(game.level);
   ui.lines.textContent = numberFormat.format(game.lines);

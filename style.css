@@ -24,6 +24,8 @@ body {
 }
 
 body {
+  --tint-rgb: 103 232 249;
+  --tint-alpha: 0;
   min-height: 100vh;
   min-height: 100dvh;
   display: grid;
@@ -40,6 +42,45 @@ body {
   color: var(--text);
   font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Tinte por misión: el color cambia al avanzar de nivel. La máscara concentra
+   el tono arriba y lo deja muy suave abajo para no cansar la vista. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: rgb(var(--tint-rgb) / var(--tint-alpha));
+  -webkit-mask-image: radial-gradient(circle at 50% 0%, #000 0%, rgba(0, 0, 0, 0.9) 45%, rgba(0, 0, 0, 0.68) 100%);
+  mask-image: radial-gradient(circle at 50% 0%, #000 0%, rgba(0, 0, 0, 0.9) 45%, rgba(0, 0, 0, 0.68) 100%);
+  transition: background-color 900ms ease;
+}
+
+body[data-tint="1"] {
+  --tint-rgb: 16 185 129;
+  --tint-alpha: 0.18;
+}
+
+body[data-tint="2"] {
+  --tint-rgb: 245 158 11;
+  --tint-alpha: 0.16;
+}
+
+body[data-tint="3"] {
+  --tint-rgb: 139 92 246;
+  --tint-alpha: 0.2;
+}
+
+body[data-tint="4"] {
+  --tint-rgb: 244 114 182;
+  --tint-alpha: 0.16;
+}
+
+body[data-tint="5"] {
+  --tint-rgb: 34 211 238;
+  --tint-alpha: 0.17;
 }
 
 .app {
@@ -1012,6 +1053,10 @@ kbd {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  body::before {
+    transition: none;
+  }
+
   .overlay {
     animation: none;
   }

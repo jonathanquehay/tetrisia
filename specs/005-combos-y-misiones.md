@@ -29,7 +29,7 @@ jugador a cumplir misiones para avanzar de nivel.
    - Nivel 1: limpiar 5 líneas sencillas (un doble o un Tetris no cuenta). Nivel 2: hacer 2 dobles. Nivel 3: alcanzar 2000 puntos.
    - Nivel 4: lograr un combo x3. Nivel 5: hacer 1 Tetris. Del nivel 6 en adelante: misiones aleatorias con dificultad creciente.
 4. El HUD muestra la misión actual, una barra de progreso y el texto "2/5".
-5. Al completarla: mensaje "MISIÓN CUMPLIDA", sonido, partículas y paso al siguiente nivel con su nueva misión.
+5. Al completarla: mensaje "MISIÓN CUMPLIDA", sonido, partículas, cambio de tinte de fondo y paso al siguiente nivel con su nueva misión.
 6. Si no se cumple, el nivel no avanza: se puede seguir jugando hasta cumplirla o perder.
 7. Opcional: misiones secundarias con bonus de puntos.
 8. El progreso se reinicia al empezar una partida nueva.
@@ -44,7 +44,7 @@ jugador a cumplir misiones para avanzar de nivel.
 ## Criterios de aceptación
 - Limpiar 1, 2, 3 y 4 líneas muestra x1, x2, x3 y x4 correctos.
 - El combo sube y se reinicia como se describe.
-- Una misión completada avanza el nivel y carga la siguiente.
+- Una misión completada avanza el nivel, carga la siguiente y cambia el tinte de fondo a otro color tenue.
 - En el nivel 1 solo suman las limpiezas sencillas: dobles, triples y Tetris dejan el contador igual.
 - No se avanza de nivel si la misión no se cumple.
 - Sin errores en consola; los 60 fps se mantienen.

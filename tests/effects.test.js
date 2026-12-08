@@ -4,7 +4,7 @@ import { createEffects } from '../js/effects.js';
 
 function createStubCanvas() {
   const gradient = { addColorStop() {} };
-  const stats = { fillRect: 0, stroke: 0, drawImage: 0, roundRect: 0, fillText: 0 };
+  const stats = { fillRect: 0, stroke: 0, drawImage: 0, roundRect: 0, fillText: 0, fonts: [] };
   const ctx = {
     globalAlpha: 1,
     globalCompositeOperation: 'source-over',
@@ -36,6 +36,7 @@ function createStubCanvas() {
     },
     fillText() {
       stats.fillText += 1;
+      stats.fonts.push(this.font ?? '');
     },
     drawImage() {
       stats.drawImage += 1;
@@ -234,13 +235,17 @@ test('las líneas crean el texto flotante y el combo lo acompaña', () => {
   const effects = createEffects(canvas);
 
   effects.handle('linesCleared', { rows: [16, 17, 18, 19], count: 4, combo: 2 });
-  assert.equal(effects.getFloatingTextCount(), 2);
-  assert.equal(effects.getQuality().activeTexts, 2);
+  assert.equal(effects.getFloatingTextCount(), 3);
+  assert.equal(effects.getQuality().activeTexts, 3);
   assert.equal(effects.getQuality().maxTexts, 8);
 
   effects.update(16);
   effects.draw();
-  assert.ok(canvas.stats.fillText >= 2);
+  assert.ok(canvas.stats.fillText >= 3);
+
+  const sizes = canvas.stats.fonts.map((font) => Number((font.match(/(\d+)px/) ?? [])[1] ?? 0));
+  assert.ok(Math.max(...sizes) >= 60, `la x4 debe ser grande: ${sizes.join(', ')}`);
+  assert.ok(sizes.some((size) => size >= 30), `el combo debe ser grande: ${sizes.join(', ')}`);
 
   for (let i = 0; i < 16; i += 1) effects.update(50);
   assert.equal(effects.getFloatingTextCount(), 0);
