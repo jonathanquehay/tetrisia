@@ -1,13 +1,13 @@
 export const PIECE_TYPES = ['I', 'O', 'T', 'S', 'Z', 'J', 'L'];
 
 export const COLORS = {
-  I: '#00f0f0',
-  O: '#f0f000',
-  T: '#a000f0',
-  S: '#00f000',
-  Z: '#f00000',
-  J: '#0000f0',
-  L: '#f0a000',
+  I: '#5fbcc4',
+  O: '#d3b264',
+  T: '#9a80c6',
+  S: '#6fbf8b',
+  Z: '#cc7878',
+  J: '#7191cc',
+  L: '#d39a63',
 };
 
 export const SPAWN = {

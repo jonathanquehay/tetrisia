@@ -32,16 +32,25 @@
 
       <aside class="panel" aria-label="Información de la partida">
         <dl class="stats">
-          <div class="stat stat--wide">
-            <dt class="stat__label">Puntos</dt>
+          <div class="stat stat--wide stat--score">
+            <dt class="stat__label">
+              <span class="stat__label--full">Puntos</span>
+              <span class="stat__label--short" aria-hidden="true">Pts</span>
+            </dt>
             <dd class="stat__value" data-score>0</dd>
           </div>
-          <div class="stat">
-            <dt class="stat__label">Nivel</dt>
+          <div class="stat stat--level">
+            <dt class="stat__label">
+              <span class="stat__label--full">Nivel</span>
+              <span class="stat__label--short" aria-hidden="true">Niv</span>
+            </dt>
             <dd class="stat__value" data-level>1</dd>
           </div>
-          <div class="stat">
-            <dt class="stat__label">Líneas</dt>
+          <div class="stat stat--lines">
+            <dt class="stat__label">
+              <span class="stat__label--full">Líneas</span>
+              <span class="stat__label--short" aria-hidden="true">Lín</span>
+            </dt>
             <dd class="stat__value" data-lines>0</dd>
           </div>
         </dl>
@@ -104,49 +113,28 @@
       </aside>
 
       <section class="touch-controls" id="touch-controls" aria-label="Controles táctiles">
-        <div class="touch-row touch-row--actions">
-          <button type="button" class="touch-btn" data-action="hold" aria-label="Guardar pieza">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="7" y="7" width="10" height="10" rx="2"></rect>
-              <path d="M4 9V6a2 2 0 0 1 2-2h3"></path>
-              <path d="M20 15v3a2 2 0 0 1-2 2h-3"></path>
-            </svg>
-            <span class="touch-btn__label">Hold</span>
-          </button>
-          <button type="button" class="touch-btn" data-action="rotate-ccw" aria-label="Rotar en sentido antihorario">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M4 12a8 8 0 1 0 2.34-5.66"></path>
-              <path d="M4 4v5h5"></path>
-            </svg>
-            <span class="touch-btn__label">Anti</span>
-          </button>
-          <button type="button" class="touch-btn" data-action="rotate-cw" aria-label="Rotar en sentido horario">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M20 12a8 8 0 1 1-2.34-5.66"></path>
-              <path d="M20 4v5h-5"></path>
-            </svg>
-            <span class="touch-btn__label">Hora</span>
-          </button>
-          <button type="button" class="touch-btn touch-btn--accent" data-action="harddrop" aria-label="Caída rápida">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 4v10"></path>
-              <path d="m7 10 5 5 5-5"></path>
-              <path d="M5 20h14"></path>
-            </svg>
-            <span class="touch-btn__label">Soltar</span>
-          </button>
-        </div>
-        <div class="touch-row touch-row--move">
+        <div class="touch-row">
           <button type="button" class="touch-btn" data-action="left" aria-label="Mover a la izquierda">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M15 5 8 12l7 7"></path>
             </svg>
             <span class="touch-btn__label">Izq</span>
+          </button>
+          <button type="button" class="touch-btn" data-action="right" aria-label="Mover a la derecha">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m9 5 7 7-7 7"></path>
+            </svg>
+            <span class="touch-btn__label">Der</span>
+          </button>
+          <button type="button" class="touch-btn touch-btn--accent" data-action="rotate-cw" aria-label="Rotar en sentido horario">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 12a8 8 0 1 1-2.34-5.66"></path>
+              <path d="M20 4v5h-5"></path>
+            </svg>
+            <span class="touch-btn__label">Rotar</span>
           </button>
           <button type="button" class="touch-btn" data-action="softdrop" aria-label="Bajar suave">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
@@ -156,19 +144,12 @@
             </svg>
             <span class="touch-btn__label">Bajar</span>
           </button>
-          <button type="button" class="touch-btn" data-action="right" aria-label="Mover a la derecha">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="m9 5 7 7-7 7"></path>
-            </svg>
-            <span class="touch-btn__label">Der</span>
-          </button>
         </div>
       </section>
     </div>
   </main>
 
   <noscript>Este juego necesita JavaScript para funcionar.</noscript>
-  <script type="module" src="js/main.js?v=010"></script>
+  <script type="module" src="js/main.js?v=011"></script>
 </body>
 </html>

@@ -2,9 +2,9 @@
 
 **Estado:** implementado
 
-**Objetivo:** adaptar el Tetris a móviles y tablets —desde 320 × 568 px CSS— con un layout que quepa sin scroll durante la partida, respete las safe areas de iOS y Android y añada un pad táctil de botones grandes que reproduzca todos los controles del teclado, sin tocar las reglas, la simulación, los efectos ni el audio.
+**Objetivo:** adaptar el Tetris a móviles y tablets —desde 320 × 568 px CSS— con un layout que quepa sin scroll durante la partida, respete las safe areas de iOS y Android y añada un pad táctil mínimo de cuatro botones grandes (izquierda, derecha, rotar y bajar) que dé prioridad al tablero, sin tocar las reglas, la simulación, los efectos ni el audio.
 
-**Fuera de alcance:** controles por inclinación o cámara, vibración/háptica, Gamepad API, teclado virtual, PWA/offline, bloqueo de orientación, temas claro/oscuro, rediseño visual completo, cambios en puntuación, gravedad, SRS, efectos o audio, y soporte de ratón como sustituto del pad en escritorio ancho.
+**Fuera de alcance:** controles por inclinación o cámara, vibración/háptica, Gamepad API, teclado virtual, PWA/offline, bloqueo de orientación, temas claro/oscuro, cambios en puntuación, gravedad, SRS, efectos o audio, y soporte de ratón como sustituto del pad en escritorio ancho.
 
 ## 1. Principios
 
@@ -12,15 +12,15 @@
 
 1.2. En móvil manda el tablero. El HUD y el pad nunca lo tapan, nunca se solapan entre sí y nunca obligan a hacer scroll para jugar.
 
-1.3. El pad de botones es el control táctil principal. Un Tetris necesita repetición fiable, pulsaciones simultáneas y precisión; los gestos chocan con el scroll, el zoom y la selección de texto, y son peores con lector de pantalla. Sobre el tablero se aceptan además tres gestos como atajo complementario: toque para rotar, desliz horizontal para mover por pasos y desliz vertical hacia abajo para hard drop. Ninguna acción depende solo de un gesto.
+1.3. El pad de botones es el control táctil principal. Un Tetris necesita repetición fiable, pulsaciones simultáneas y precisión; los gestos chocan con el scroll, el zoom y la selección de texto, y son peores con lector de pantalla. El pad se limita a las cuatro acciones imprescindibles —izquierda, derecha, rotar y bajar— para dejar el máximo espacio al tablero. Sobre el tablero se aceptan además tres gestos: toque para rotar, desliz horizontal para mover por pasos y desliz vertical hacia abajo para hard drop.
 
-1.4. Objetivo táctil mínimo 44 × 44 px; recomendado 52 px de alto y 56 px en la fila de movimiento. Separación mínima entre botones: 8 px.
+1.4. Objetivo táctil mínimo 44 × 44 px; los cuatro botones ocupan una sola fila de 56 px de alto, con 90 px de ancho en 390 px y 72,5 px en 320 px. Separación entre botones: 6 px.
 
-1.5. Paridad funcional con el teclado: mover, soft drop, rotar en ambos sentidos, hard drop, hold y reiniciar. Ninguna acción queda solo en el teclado.
+1.5. Cobertura táctil: mover, soft drop y rotación horaria tienen botón propio; el hard drop se apoya en el gesto de deslizar hacia abajo y también sigue en el teclado. Hold y rotación antihoraria quedan fuera del pad móvil para no robar altura; siguen disponibles en teclado. Es una renuncia consciente a la paridad total en favor del tablero.
 
 1.6. El teclado sigue siendo de primera clase. Un dispositivo híbrido puede usar teclado y pad; el layout no se rompe y ninguna tecla existente cambia de significado.
 
-1.7. El layout se resuelve con CSS, pero el tamaño del tablero se mide con JavaScript: `syncCanvasSize()` toma el espacio real de `.board-area`, fija `width`/`height` inline con ratio 1:2 (máximo 360 × 720) y el canvas ajusta su backing store a CSS × `min(devicePixelRatio, 2)`. `resize`, `orientationchange`, `load` y `visualViewport` recalculan el tamaño sin reiniciar la partida.
+1.7. El layout se resuelve con CSS, pero el tamaño del tablero se mide con JavaScript: `syncCanvasSize()` toma el espacio real de `.board-area`, fija `width`/`height` inline con ratio 1:2 (máximo 450 × 900) y el canvas ajusta su backing store a CSS × `min(devicePixelRatio, 2)`. `resize`, `orientationchange`, `load` y `visualViewport` recalculan el tamaño sin reiniciar la partida.
 
 1.8. Sin dependencias, sin build y sin assets externos. Los iconos son SVG en línea y los estilos siguen la paleta actual.
 
@@ -30,11 +30,11 @@
 
 2.1. **Pad de botones, con gestos de apoyo.** El pad es el control principal porque un swipe horizontal no distingue bien un movimiento de dos columnas, el swipe vertical compite con el scroll y el soft drop mantenido es difícil de expresar con gestos. El pad es visible, accesible y testeable. Los gestos del tablero (toque, desliz horizontal y desliz hacia abajo) se añaden como atajo, nunca como única vía.
 
-2.2. **Siete botones.** Dos rotaciones para conservar la paridad SRS del teclado (`↑`/`X` y `Z`/`Ctrl`), más izquierda, derecha, soft drop, hard drop y hold. No se esconde ninguna acción en un gesto largo.
+2.2. **Cuatro botones.** Izquierda, derecha, rotar horario y soft drop, en una sola fila. La rotación antihoraria, el hold y el hard drop por botón desaparecen del pad móvil: el hard drop conserva el gesto de desliz hacia abajo y todo sigue disponible en teclado. Menos botones significa una fila menos y un tablero más alto.
 
-2.3. **Distribución 4 + 3.** Fila superior de acciones: Guardar, Rotar antihorario, Rotar horario y Soltar. Fila inferior de movimiento: Izquierda, Bajar y Derecha, con botones más anchos. El pulgar derecho alcanza Soltar y Girar; el izquierdo, Izquierda y Guardar.
+2.3. **Una fila de cuatro.** Orden de izquierda a derecha: Izquierda, Derecha, Rotar y Bajar. Cada botón mide al menos 56 px de alto y el ancho se reparte a partes iguales (90 px en 390, 72,5 px en 320). Rotar lleva el acento suave por ser la acción más usada.
 
-2.4. **HUD compacto sobre el tablero.** En vertical se muestran puntos, nivel, líneas, siguiente y hold en una franja; la cabecera grande desaparece para ganar altura. El botón de sonido se mantiene visible y sigue siendo el mismo control persistente de la fase 003.
+2.4. **HUD de una sola fila sobre el tablero.** Puntos, nivel, líneas, misión, siguiente y sonido comparten una franja de 44 px; la tarjeta de misión deja de ocupar una segunda fila y el hold no se muestra porque no tiene botón. La cabecera grande desaparece y todo el alto liberado se cede al tablero. El botón de sonido se mantiene visible y sigue siendo el mismo control persistente de la fase 003.
 
 2.5. **Reinicio táctil en el overlay.** El overlay de game over añade un botón `Reiniciar`, porque en móvil no hay tecla `R`. El botón y la tecla comparten la misma función de reinicio.
 
@@ -59,7 +59,7 @@
 
 El padding del `body` y del pad usa `max(8px, var(--safe-*))`, de modo que el notch y la barra de gestos de Android no tapen nada.
 
-3.1.4. En los modos compactos, `html`/`body` ocupan el alto del viewport y `overflow: hidden` evita el scroll accidental. Si el alto disponible baja de 540 px, se permite scroll vertical como degradación; el tablero y el pad permanecen juntos y nunca se solapan.
+3.1.4. En los modos compactos, `html`/`body` ocupan el alto del viewport y `overflow: hidden` evita el scroll accidental. No hay modo con scroll: si el alto baja, el tablero se reduce (siempre 1:2) y el HUD y el pad conservan su altura. `html` y `body` añaden `touch-action: none` y `overscroll-behavior: none` para que ni un gesto sobre el fondo desplace la página.
 
 ### 3.2. Modos de layout
 
@@ -82,28 +82,26 @@ El padding del `body` y del pad usa `max(8px, var(--safe-*))`, de modo que el no
 
 ```text
 ┌──────────────────────────────┐
-│ Puntos  Nivel  Líneas  Sonido│  HUD compacto
-│ Siguiente   Hold             │
+│ Pts Niv Lín  Misión       ▶  │  HUD de una fila (44 px)
 ├──────────────────────────────┤
 │                              │
 │          TABLERO             │  ratio 1:2
 │          10 × 20             │
 │                              │
 ├──────────────────────────────┤
-│ [Guardar] [↺] [↻] [Soltar]   │
-│ [  ←  ]  [ ↓ ]  [  →   ]     │
+│ [  ←  ] [  →  ] [  ↻  ] [ ↓ ]│  pad de una fila (56 px)
 └──────────────────────────────┘
 ```
 
 3.3.2. `.layout` usa tres áreas: `panel` (HUD), `board` (tablero) y `pad` (controles). La fila del tablero es la única flexible; HUD y pad conservan su altura.
 
-3.3.3. El tamaño final del tablero lo calcula `main.js` midiendo `.board-area`: toma el ancho disponible y la mitad del alto disponible, aplica el máximo de 360 × 720 (1,2 × el tamaño lógico de 300 × 600), fija `width`/`height` inline y conserva ratio 1:2. Si el espacio baja del mínimo usable, se activa el scroll vertical de degradación.
+3.3.3. El tamaño final del tablero lo calcula `main.js` midiendo `.board-area`: toma el ancho disponible y la mitad del alto disponible, aplica el máximo de 450 × 900 (1,5 × el tamaño lógico de 300 × 600), fija `width`/`height` inline y conserva ratio 1:2. En móvil manda la altura: en 390 × 844 el tablero mide 364 × 728 (celda ≈ 36,4 px), en 360 × 640 mide 262 × 524 y en 320 × 568 mide 226 × 452. En tablet vertical llega a 450 × 900.
 
 3.3.4. La cabecera grande (`.masthead`) se oculta visualmente en compacto vertical, pero el `h1` se conserva para lectores de pantalla con una utilidad `.visually-hidden`. La etiqueta `SRS · 7-bag · canvas` no se muestra.
 
-3.3.5. El HUD compacto mide 130 px como máximo: una primera franja de 44–54 px con puntos, nivel, líneas, siguiente, hold y sonido, y debajo la tarjeta de misión. Las miniaturas miden 34–44 px y el botón de sonido 44 × 44 px sin perder `aria-pressed` ni `aria-label`. En anchos menores de 360 px se acortan las etiquetas (`PTS`, `NIV`, `LÍN`) antes que reducir los valores o provocar desbordamiento. El espacio liberado se cede al tablero, que en 390 × 844 mide unos 294 × 588 px (celda ≈ 29,4 px).
+3.3.5. El HUD compacto mide exactamente 44 px y no envuelve: puntos, nivel, líneas, misión con barra y contador, miniatura de siguiente y botón de sonido. La tarjeta de misión es la única pieza flexible y su texto se limita a dos líneas; en 390 px mide unos 148 px de ancho con texto de 10,9 px. Las etiquetas del HUD miden 9–10 px, los valores 13–14 px y el botón de sonido 44 × 44 px sin perder `aria-pressed` ni `aria-label`. La miniatura mide 30 px (26 px por debajo de 360). En anchos menores de 360 px las etiquetas pasan a `Pts`, `Niv` y `Lín` para que las tres columnas y la misión quepan sin recortes.
 
-3.3.6. El pad ocupa como máximo 360 px de ancho, se centra bajo el tablero y queda por encima de la safe area inferior.
+3.3.6. El pad ocupa el ancho del panel (378 px en 390, 308 px en 320; máximo 520 px), se centra bajo el tablero y queda por encima de la safe area inferior. Es una sola fila de cuatro botones de 56 px de alto con 6 px de separación: 90 px de ancho por botón en 390 y 72,5 px en 320. Cuando la altura limita el tablero, el pad puede ser más ancho que el tablero; es intencionado para no reducir el área táctil.
 
 3.3.7. No hay scroll horizontal en 320, 360 ni 390 px. La puntuación usa `font-variant-numeric: tabular-nums` y `overflow-wrap: anywhere`; nunca se recorta.
 
@@ -114,32 +112,32 @@ El padding del `body` y del pad usa `max(8px, var(--safe-*))`, de modo que el no
 ```text
 ┌──────────────────────────────────────────┐
 │ ┌─────────┐  Puntos   Nivel   Líneas     │
-│ │         │  Siguiente   Hold            │
-│ │ TABLERO │  [Guardar] [↺] [↻] [Soltar]  │
-│ │         │  [  ←  ]  [ ↓ ]  [  →   ]    │
-│ └─────────┘  Sonido                      │
+│ │         │  Siguiente   Sonido          │
+│ │ TABLERO │  [ ← ] [ → ] [ ↻ ] [ ↓ ]     │
+│ │         │  Misión                      │
+│ └─────────┘                              │
 └──────────────────────────────────────────┘
 ```
 
-3.4.2. `.layout` usa dos columnas: tablero a la izquierda y una columna de 200–240 px a la derecha con HUD compacto, pad y sonido. La cabecera se oculta.
+3.4.2. `.layout` usa dos columnas: tablero a la izquierda y una columna de 190–230 px a la derecha con HUD, pad y sonido. La cabecera se oculta. El panel conserva el apilado de escritorio; el pad sigue siendo una sola fila de cuatro botones.
 
-3.4.3. El tablero se limita por altura: ancho = `min(360px, (100dvh - 2 * gutter) / 2)`. A 390 px de alto mide unos 187 px; a 768 px, 360 px.
+3.4.3. El tablero se limita por altura: ancho = `min(450px, (100dvh - 2 * gutter) / 2)`. Con 390 px de alto mide unos 187 × 374 px; con 768 px de alto, 374 × 748 px.
 
-3.4.4. El pad se reordena a 3 columnas × 3 filas si la columna derecha no admite la distribución 4 + 3 sin bajar de 44 px por botón. El orden de las acciones no cambia.
+3.4.4. El pad no se reordena: siempre son cuatro botones en una fila. Si la columna derecha es más estrecha que 4 × 44 px, los botones se comprimen hasta 44 px y el texto de las etiquetas se mantiene legible; nunca se pasa a dos filas.
 
 3.4.5. Los safe areas izquierdo y derecho se aplican al padding del `body`; en un iPhone con notch el tablero y el pad no quedan bajo la cámara ni bajo la esquina redondeada.
 
 ### 3.5. Tablet vertical
 
-3.5.1. Se mantienen dos columnas: tablero a la izquierda y panel completo a la derecha (puntos, siguiente, hold, sonido). El pad se coloca debajo del tablero, dentro de la misma columna.
+3.5.1. Se mantienen dos columnas: tablero a la izquierda y panel a la derecha (puntos, siguiente, sonido; el hold se oculta en táctil porque no tiene botón). El pad se coloca debajo del tablero, dentro de la misma columna.
 
-3.5.2. El tablero se limita a 360 px de ancho y también por altura:
+3.5.2. El tablero se limita a 450 px de ancho y también por altura:
 
 ```css
-min(360px, (100dvh - cabecera - pad - huecos - padding) / 2)
+min(450px, (100dvh - cabecera - pad - huecos - padding) / 2)
 ```
 
-En un iPad de 1024 px de alto mide 360 px; en uno de 768 px se reduce para que el pad quepa sin scroll.
+En un iPad de 1024 px de alto mide 450 × 900; en uno de 768 px se reduce para que el pad quepa sin scroll.
 
 3.5.3. La tarjeta de controles de teclado se oculta en puntero grueso. El panel conserva la jerarquía visual actual.
 
@@ -151,23 +149,23 @@ En un iPad de 1024 px de alto mide 360 px; en uno de 768 px se reduce para que e
 
 ### 3.7. HUD, tipografía y legibilidad
 
-3.7.1. Ningún texto informativo baja de 10 px en móvil; los valores del HUD miden al menos 14 px y la puntuación al menos 18 px.
+3.7.1. En el HUD de una fila las etiquetas miden 8–10 px y los valores 12–14 px; el texto de misión, 10–11 px. Es el precio de mantener una sola franja de 44 px; cualquier texto más grande empujaría el tablero. En escritorio se conservan los tamaños originales.
 
-3.7.2. Las etiquetas táctiles miden 10–11 px, en mayúsculas y con `letter-spacing` moderado. Los iconos miden 20–24 px.
+3.7.2. Las etiquetas táctiles miden 10 px, en mayúsculas y con `letter-spacing` moderado. Los iconos miden 20–24 px.
 
-3.7.3. Contraste mínimo: 4,5:1 para texto y 3:1 para iconos y bordes. Se reutilizan `--text`, `--muted` y `--accent`; no se introducen colores nuevos sin necesidad.
+3.7.3. Contraste mínimo: 4,5:1 para texto y 3:1 para iconos y bordes. Se reutilizan `--text`, `--muted` y `--accent`; no se introducen colores nuevos sin necesidad. La paleta se ha desaturado (fondo `#080b12`, texto `#cdd6e1`, acento `#7ec4d4`, piezas en tonos apagados) para reducir la fatiga visual en sesiones largas.
 
 3.7.4. El HUD no usa `aria-live` para puntuación, nivel o líneas: cambiarían en cada bloqueo y saturarían al lector de pantalla. El game over sí se anuncia una vez mediante `role="alert"` en el overlay.
 
 ### 3.8. Scroll, zoom y gestos del navegador
 
-3.8.1. `.playfield`, `.overlay` y `.touch-controls` usan `touch-action: none`; `.touch-btn` añade `touch-action: none` y `-webkit-tap-highlight-color: transparent`. Así un dedo sobre el tablero o el pad no desplaza la página, no hace doble toque de zoom y no abre el menú contextual.
+3.8.1. En móvil, `html`, `body`, `.playfield`, `.overlay` y `.touch-controls` usan `touch-action: none`; `.touch-btn` añade `touch-action: none` y `-webkit-tap-highlight-color: transparent`. Así un dedo sobre el tablero, el pad o el fondo no desplaza la página, no hace doble toque de zoom y no abre el menú contextual.
 
-3.8.2. El resto de la página conserva el zoom por pellizco y el scroll normal. No se bloquea la accesibilidad global para evitar un gesto accidental.
+3.8.2. En escritorio el resto de la página conserva el zoom por pellizco y el scroll normal. En móvil el juego ocupa la pantalla y no hay scroll que conservar.
 
 3.8.3. En las superficies de juego se aplica `user-select: none`, `-webkit-user-select: none` y `-webkit-touch-callout: none`. El pad cancela `contextmenu` y `dragstart`.
 
-3.8.4. `overscroll-behavior: contain` en el contenedor evita el rebote elástico de iOS al llegar al borde.
+3.8.4. `overscroll-behavior: none` en `html`, `body` y el contenedor evita el rebote elástico de iOS y el “pull to refresh” al llegar al borde.
 
 3.8.5. El canvas de efectos sigue en `pointer-events: none`; el tablero y el pad son las únicas superficies que capturan punteros.
 
@@ -183,16 +181,18 @@ En un iPad de 1024 px de alto mide 360 px; en uno de 768 px se reduce para que e
 
 ### 4.1. Catálogo de acciones
 
-| Acción | Método de `Game` | Repetición | Etiqueta visible | `aria-label` |
-| --- | --- | --- | --- | --- |
-| Izquierda | `move(-1)` | DAS 150 ms, ARR 40 ms | `←` | Mover a la izquierda |
-| Derecha | `move(1)` | DAS 150 ms, ARR 40 ms | `→` | Mover a la derecha |
-| Soft drop | `softDropStep()` | DAS 150 ms, ARR 40 ms | `↓` | Bajar suave |
-| Rotar horario | `rotate(1)` | Una vez por pulsación | `↻` | Rotar en sentido horario |
-| Rotar antihorario | `rotate(-1)` | Una vez por pulsación | `↺` | Rotar en sentido antihorario |
-| Hard drop | `hardDrop()` | Una vez por pulsación | `Soltar` | Caída rápida |
-| Hold | `hold()` | Una vez por pulsación | `Guardar` | Guardar pieza |
-| Reiniciar | `restart()` | Una vez, solo en game over | `Reiniciar` | Reiniciar partida |
+| Acción | Método de `Game` | Repetición | En el pad | Etiqueta visible | `aria-label` |
+| --- | --- | --- | --- | --- | --- |
+| Izquierda | `move(-1)` | DAS 150 ms, ARR 40 ms | Sí | `Izq` | Mover a la izquierda |
+| Derecha | `move(1)` | DAS 150 ms, ARR 40 ms | Sí | `Der` | Mover a la derecha |
+| Soft drop | `softDropStep()` | DAS 150 ms, ARR 40 ms | Sí | `Bajar` | Bajar suave |
+| Rotar horario | `rotate(1)` | Una vez por pulsación | Sí | `Rotar` | Rotar en sentido horario |
+| Rotar antihorario | `rotate(-1)` | Una vez por pulsación | No (teclado) | `↺` | Rotar en sentido antihorario |
+| Hard drop | `hardDrop()` | Una vez por pulsación | Gesto de desliz hacia abajo | `Soltar` | Caída rápida |
+| Hold | `hold()` | Una vez por pulsación | No (teclado) | `Guardar` | Guardar pieza |
+| Reiniciar | `restart()` | Una vez, solo en game over | Overlay | `Reiniciar` | Reiniciar partida |
+
+`js/touch.js` sigue soportando las siete acciones si el marcado las incluye (los tests las cubren), pero `index.html` solo renderiza los cuatro botones esenciales. Ocultar las demás no rompe el módulo: las localiza por `data-action` y las que no existen se ignoran.
 
 4.1.1. Las acciones que fallen en el juego (rotación bloqueada, hold ya usado, movimiento contra la pared) no producen sonido, partículas ni estado táctil adicional: el juego ya ignora la llamada y no emite evento.
 
@@ -200,28 +200,25 @@ En un iPad de 1024 px de alto mide 360 px; en uno de 768 px se reduce para que e
 
 ### 4.2. Pad y ergonomía
 
-4.2.1. El pad se compone de dos filas:
+4.2.1. El pad es una sola fila de cuatro botones en este orden: Izquierda, Derecha, Rotar, Bajar.
 
-- Fila superior, cuatro botones: Guardar, Rotar antihorario, Rotar horario, Soltar.
-- Fila inferior, tres botones más anchos: Izquierda, Bajar, Derecha.
+4.2.2. Todos los botones miden 56 px de alto. El ancho se reparte a partes iguales: 90 px en 390 px de viewport y 72,5 px en 320 px. El ancho mínimo efectivo es 44 px y la separación entre botones, 6 px.
 
-4.2.2. Alturas mínimas: 48 px en la fila superior y 56 px en la inferior. En pantallas con espacio, 52 px y 60 px. El ancho mínimo efectivo es 44 px; con 320 px de viewport los botones superiores miden unos 70 px y los inferiores unos 95 px.
+4.2.3. El botón `Rotar` tiene un borde de acento suave para distinguirlo sin gritar; es la acción más frecuente junto a Izquierda/Derecha. Ya no hay botón de hold que refleje `canHold`; el estado se mantiene en `touch.sync()` por si el marcado lo vuelve a incluir.
 
-4.2.3. El botón `Soltar` tiene un borde o fondo de acento suave para distinguirlo sin gritar. `Guardar` refleja el bloqueo de hold con opacidad 0,42 y `aria-disabled="true"`.
-
-4.2.4. Los botones usan superficie tipo tarjeta: fondo `rgba(15, 23, 42, 0.9)`, borde `var(--panel-border)`, radio 12–14 px. No se usa `backdrop-filter` en el pad para no cargar la GPU móvil.
+4.2.4. Los botones usan superficie tipo tarjeta: fondo `rgba(22, 30, 43, 0.9)`, borde `var(--panel-border)`, radio 12 px. No se usa `backdrop-filter` en el pad para no cargar la GPU móvil.
 
 4.2.5. Estado pulsado: borde y texto en `--accent`, fondo `--accent-soft`, `transform: translateY(1px) scale(0.98)`. La transición dura 80 ms como máximo. Con movimiento reducido no hay transform ni transición; el color y el borde siguen comunicando la pulsación.
 
 ### 4.3. Marcado y accesibilidad
 
-4.3.1. El pad es un `<section>` con `aria-label="Controles táctiles"` y siete `<button type="button">`. Nunca se usan `div` con `onclick`.
+4.3.1. El pad es un `<section>` con `aria-label="Controles táctiles"` y cuatro `<button type="button">`. Nunca se usan `div` con `onclick`.
 
-4.3.2. Cada botón lleva `data-action` (`left`, `right`, `softdrop`, `rotate-cw`, `rotate-ccw`, `harddrop`, `hold`), un icono SVG `aria-hidden="true"` y una etiqueta visible. El nombre accesible completo va en `aria-label`.
+4.3.2. Cada botón lleva `data-action` (`left`, `right`, `softdrop`, `rotate-cw`), un icono SVG `aria-hidden="true"` y una etiqueta visible. El nombre accesible completo va en `aria-label`.
 
 4.3.3. El foco por teclado dibuja un contorno de 2 px con `--accent` y `outline-offset: 2px`. El foco no se elimina con `outline: none`.
 
-4.3.4. El botón de hold en estado bloqueado usa `aria-disabled="true"`, no el atributo `disabled`, para conservar el foco y que el lector de pantalla anuncie el estado. El módulo ignora la acción mientras esté bloqueado.
+4.3.4. `touch.sync()` sigue soportando `aria-disabled` para hold y el resto de acciones si se añaden al marcado, pero el pad por defecto no incluye hold.
 
 4.3.5. El overlay de game over lleva `role="alert"`, muestra la puntuación final y contiene un botón `Reiniciar` de al menos 48 px. El texto de ayuda pasa a “Pulsa `R` o toca Reiniciar”.
 
@@ -269,7 +266,7 @@ En un iPad de 1024 px de alto mide 360 px; en uno de 768 px se reduce para que e
 
 4.7.3. `main.js` extrae una función `restartGame()` que usan la tecla `R`, el botón del overlay y cualquier otro camino. La función comprueba `game.status === 'gameover'`, llama a `game.restart()`, `effects.reset()`, `input.releaseAll()`, `touch.releaseAll()` y `game.startLoop({ onFrame: renderFrame })`.
 
-4.7.4. Tras reiniciar, el overlay se oculta, el hold vuelve a estar disponible y no queda ningún botón marcado como pulsado.
+4.7.4. Tras reiniciar, el overlay se oculta, el hold del juego vuelve a estar disponible y no queda ningún botón marcado como pulsado.
 
 ### 4.8. Convivencia con teclado
 
@@ -328,7 +325,7 @@ Devuelve `{ update(dt), releaseAll(), sync(), getState(), destroy() }`. No impor
 5.4. `index.html`:
 
 - añade `viewport-fit=cover`;
-- añade el pad dentro de `.layout`, después del panel, con los siete botones;
+- añade el pad dentro de `.layout`, después del panel, con los cuatro botones esenciales (izquierda, derecha, rotar, bajar);
 - envuelve las tarjetas de siguiente y hold en un contenedor `.previews` para poder compactarlas en una fila;
 - añade el botón `Reiniciar` al overlay;
 - conserva todos los `id`, `data-*` y canvas existentes para no romper render, efectos ni audio.
@@ -348,10 +345,10 @@ Devuelve `{ update(dt), releaseAll(), sync(), getState(), destroy() }`. No impor
 
 ## 6. Casos límite
 
-- **320 × 568 px:** el layout cabe sin scroll, el tablero no baja de 180 px de ancho, el pad conserva 44 px por botón y no hay scroll horizontal.
-- **390 × 844 px con notch:** el HUD respeta la safe area superior, el pad queda por encima de la barra de gestos y nada queda bajo la cámara.
+- **320 × 568 px:** el layout cabe sin scroll, el tablero mide 226 × 452, el pad conserva 72,5 × 56 px por botón y no hay scroll horizontal.
+- **390 × 844 px con notch:** el HUD respeta la safe area superior, el tablero mide 364 × 728, el pad queda por encima de la barra de gestos y nada queda bajo la cámara.
 - **iPhone en horizontal:** el notch izquierdo/derecho no tapa el tablero ni el pad; el layout usa dos columnas.
-- **iPad 768 × 1024:** tablero de hasta 360 px, panel a la derecha, pad debajo; todo visible sin scroll.
+- **iPad 768 × 1024:** tablero de hasta 450 × 900, panel a la derecha, pad de una fila debajo; todo visible sin scroll.
 - **iPad 1024 × 768 en horizontal:** el tablero se limita por altura y no empuja el pad fuera de la pantalla.
 - **Ventana de escritorio estrecha:** aparece el pad y se oculta la tarjeta de controles; el teclado sigue funcionando.
 - **Portátil táctil con ratón:** el pad aparece si el puntero principal es grueso; si es fino, se oculta y el teclado manda.
@@ -363,9 +360,9 @@ Devuelve `{ update(dt), releaseAll(), sync(), getState(), destroy() }`. No impor
 - **Toque largo:** no hay menú contextual, selección de texto ni zoom por doble toque.
 - **Game over mientras se mantiene una dirección:** se libera todo, el pad se atenúa y el overlay permite reiniciar.
 - **Reinicio inmediato:** no quedan botones pulsados, direcciones activas ni soft drop encendido.
-- **Hold bloqueado:** el botón se ve atenuado, anuncia `aria-disabled` y no hace nada.
-- **Zoom al 200 % o texto grande:** el HUD envuelve, el tablero se reduce y no hay solapamientos ni scroll horizontal.
-- **Alto menor de 540 px:** se permite scroll vertical; el tablero y el pad permanecen juntos.
+- **Hold bloqueado:** sin botón en el pad móvil no hay estado que atenuar; el juego sigue rechazando el hold hasta el siguiente bloqueo.
+- **Zoom al 200 % o texto grande:** el HUD puede recortar la misión a dos líneas con elipsis, el tablero se reduce y no hay solapamientos ni scroll horizontal.
+- **Alto muy reducido:** el tablero se reduce por debajo de 180 px antes que permitir scroll; HUD y pad nunca se solapan.
 - **Movimiento reducido:** no hay animación de escala; el estado pulsado se sigue viendo por color y borde.
 - **Lector de pantalla:** cada botón anuncia su acción; el game over se anuncia una vez y el botón de reinicio es alcanzable.
 
@@ -375,7 +372,7 @@ Devuelve `{ update(dt), releaseAll(), sync(), getState(), destroy() }`. No impor
 
 7.2. No hay escrituras DOM por frame. Las clases de pulsación se escriben en `pointerdown`/`pointerup`, no en el bucle. `syncHud` ya está protegido por firma.
 
-7.3. Los siete botones usan SVG en línea; no hay canvas, imágenes ni fuentes adicionales.
+7.3. Los cuatro botones usan SVG en línea; no hay canvas, imágenes ni fuentes adicionales.
 
 7.4. El feedback táctil usa `transform` y `opacity`/color, nunca `width`, `height`, `top` ni `box-shadow` animado.
 
@@ -431,15 +428,14 @@ Comprobaciones:
 
 - no hay scroll horizontal en ningún caso;
 - en compacto vertical, HUD, tablero y pad están dentro del viewport y no se solapan;
-- el tablero mantiene ratio 1:2 y un ancho entre 180 y 360 px;
+- el tablero mantiene ratio 1:2 y un ancho entre 180 y 450 px;
 - cada botón mide al menos 44 × 44 px y el pad no se sale de la pantalla;
 - el pad aparece con emulación táctil y se oculta en escritorio ancho con puntero fino;
-- `touch-action` calculado es `none` en tablero y pad;
-- los siete botones existen, tienen `aria-label` y un icono;
+- `touch-action` calculado es `none` en `html`, `body`, tablero y pad;
+- los cuatro botones existen, tienen `aria-label` e icono;
 - un toque en cada botón produce la acción esperada;
 - mantener izquierda repite tras el DAS y se detiene al soltar;
 - dos toques simultáneos (izquierda + rotar) funcionan;
-- `aria-disabled` del hold cambia con `canHold`;
 - el overlay de game over muestra `Reiniciar`, el toque reinicia y `R` sigue funcionando;
 - girar el viewport no reinicia la partida ni deja direcciones atascadas;
 - con `prefers-reduced-motion` no hay transición de escala;
@@ -457,7 +453,7 @@ La emulación táctil se activa con `Emulation.setDeviceMetricsOverride` y `Emul
 
 ### 8.4. Regresión
 
-Siguen pasando las 48 pruebas Node de las fases 001–003 más las 13 de `tests/touch.test.js` (61 en total). No se elimina ninguna comprobación; las que dependan de `.panel` o `.layout` se actualizan a la nueva estructura.
+Siguen pasando las pruebas Node de las fases 001–005 (84 en total, incluidas `tests/touch.test.js` y `tests/missions.test.js`). No se elimina ninguna comprobación; las que dependan de `.panel` o `.layout` se actualizan a la nueva estructura. Los tests de `touch.js` construyen sus propios botones, así que el pad de cuatro botones en `index.html` no rompe las siete acciones soportadas por el módulo.
 
 ### 8.5. Rendimiento
 
@@ -468,29 +464,29 @@ Repetir la medición de p95 con música, efectos y pad activos, manteniendo izqu
 | ID | Criterio verificable |
 | --- | --- |
 | CA-01 | El viewport incluye `viewport-fit=cover` y no hay scroll horizontal en 320, 360, 390, 768 ni en horizontal. |
-| CA-02 | En 320 × 568 y 390 × 844 el HUD, el tablero y el pad caben sin scroll; el tablero mantiene 1:2 y mide entre 180 y 360 px de ancho. |
+| CA-02 | En 320 × 568 y 390 × 844 el HUD de una fila, el tablero y el pad caben sin scroll; el tablero mantiene 1:2 y mide entre 180 y 450 px de ancho (226, 262 y 364 px medidos). |
 | CA-03 | En horizontal el tablero queda a la izquierda y el HUD, pad y sonido a la derecha, sin solaparse ni salirse de la pantalla. |
-| CA-04 | En tablet vertical el tablero, el panel y el pad caben sin scroll; el tablero no supera 360 px. |
+| CA-04 | En tablet vertical el tablero, el panel y el pad caben sin scroll; el tablero no supera 450 px y llega a 450 × 900 cuando la altura lo permite. |
 | CA-05 | En escritorio ancho con puntero fino se conserva el layout actual, el pad está oculto y la tarjeta de controles visible. |
-| CA-06 | El pad tiene siete botones de al menos 44 × 44 px, con etiqueta, `aria-label`, icono, foco visible y estado pulsado. |
+| CA-06 | El pad tiene cuatro botones en una fila de al menos 56 px de alto, con etiqueta, `aria-label`, icono, foco visible y estado pulsado. |
 | CA-07 | Izquierda y derecha repiten con DAS 150 ms y ARR 40 ms, la última dirección manda y soltar detiene la repetición. |
-| CA-08 | Soft drop se mantiene mientras se pulsa y se corta al soltar; ambas rotaciones, hard drop y hold ejecutan una sola acción por pulsación. |
+| CA-08 | Soft drop se mantiene mientras se pulsa y se corta al soltar; rotar ejecuta una sola acción por pulsación; el hard drop por gesto y las acciones de teclado siguen funcionando. |
 | CA-09 | Dos dedos pueden mover y rotar a la vez; cancelar, perder foco u ocultar la pestaña libera todo sin movimientos atascados. |
-| CA-10 | El hold bloqueado se ve atenuado y anuncia `aria-disabled`; en game over el pad se deshabilita y el botón `Reiniciar` funciona igual que `R`. |
+| CA-10 | En game over el pad se deshabilita y el botón `Reiniciar` funciona igual que `R`; `touch.sync()` mantiene el soporte de `aria-disabled` para hold si se vuelve a añadir al marcado. |
 | CA-11 | El tablero y el pad no provocan scroll, zoom por doble toque, selección ni menú contextual; el zoom por pellizco sigue disponible fuera de ellos. |
 | CA-12 | Las safe areas se respetan en notch y barra de gestos; nada queda cortado por arriba ni por abajo. |
 | CA-13 | Girar el dispositivo recompone el layout sin reiniciar ni perder la partida. |
-| CA-14 | Con zoom al 200 % o texto grande no hay scroll horizontal ni solapamientos; por debajo de 540 px de alto se permite scroll vertical con tablero y pad juntos. |
+| CA-14 | Con zoom al 200 % o texto grande no hay scroll horizontal ni solapamientos; si el alto se reduce, el tablero se encoge antes que permitir scroll. |
 | CA-15 | Cada botón tiene nombre accesible, el game over se anuncia una vez y `prefers-reduced-motion` elimina la animación de pulsación sin perder el estado visual. |
 | CA-16 | Con pad, efectos y audio activos el p95 se mantiene ≤ 16,8 ms a DPR 1 y `touch.update` no hace trabajo DOM por frame. |
-| CA-17 | Pasan las 61 pruebas Node y las comprobaciones de navegador; la consola queda limpia. |
+| CA-17 | Pasan las 84 pruebas Node y las comprobaciones de navegador (33/33 en 390 × 844, 360 × 640, 320 × 568, 768 × 1024, 844 × 390 y 1280 × 1000); la consola queda limpia. |
 
 ## 10. Verificación
 
 10.1. Pruebas Node:
 
 ```powershell
-node --experimental-default-type=module --test tests/core.test.js tests/input.test.js tests/effects.test.js tests/audio.test.js tests/touch.test.js
+node --experimental-default-type=module --test tests/core.test.js tests/input.test.js tests/effects.test.js tests/audio.test.js tests/touch.test.js tests/missions.test.js
 ```
 
 10.2. Un solo grupo: añadir `--test-name-pattern="touch"` o el patrón correspondiente antes de las rutas.
@@ -506,7 +502,7 @@ python -m http.server 8000
 - 320 × 568, 390 × 844, 768 × 1024, 844 × 390 y 1280 × 860;
 - ausencia de scroll horizontal;
 - pad visible/oculto según el modo;
-- los siete botones y sus acciones;
+- los cuatro botones y sus acciones;
 - DAS/ARR con un toque mantenido;
 - dos toques simultáneos;
 - game over y reinicio táctil;

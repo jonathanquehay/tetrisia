@@ -1,9 +1,9 @@
-import { COLORS, SHAPES, getCells } from './pieces.js?v=010';
+import { COLORS, SHAPES, getCells } from './pieces.js?v=011';
 
-const BACKGROUND_TOP = '#0b1220';
-const BACKGROUND_BOTTOM = '#05070d';
-const GRID_LINE = 'rgba(148, 163, 184, 0.09)';
-const FALLBACK_COLOR = '#94a3b8';
+const BACKGROUND_TOP = '#131b28';
+const BACKGROUND_BOTTOM = '#0b1119';
+const GRID_LINE = 'rgba(148, 163, 184, 0.055)';
+const FALLBACK_COLOR = '#8a97a8';
 
 function getPixelRatio() {
   const ratio = globalThis.devicePixelRatio;
@@ -62,20 +62,20 @@ function drawCell(ctx, x, y, size, color) {
 
   roundedRect(ctx, px, py, inner, inner, radius);
   const gradient = ctx.createLinearGradient(px, py, px + inner, py + inner);
-  gradient.addColorStop(0, lighten(color, 0.42));
+  gradient.addColorStop(0, lighten(color, 0.28));
   gradient.addColorStop(0.48, color);
-  gradient.addColorStop(1, darken(color, 0.32));
+  gradient.addColorStop(1, darken(color, 0.26));
   ctx.fillStyle = gradient;
   ctx.fill();
 
-  ctx.strokeStyle = 'rgba(2, 6, 23, 0.6)';
+  ctx.strokeStyle = 'rgba(2, 6, 23, 0.5)';
   ctx.lineWidth = Math.max(1, size * 0.045);
   ctx.stroke();
 
   ctx.beginPath();
   ctx.moveTo(px + radius, py + Math.max(1, size * 0.075));
   ctx.lineTo(px + inner - radius, py + Math.max(1, size * 0.075));
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.26)';
   ctx.lineWidth = Math.max(1, size * 0.065);
   ctx.lineCap = 'round';
   ctx.stroke();
@@ -89,10 +89,10 @@ function drawGhostCell(ctx, x, y, size, color) {
 
   ctx.save();
   roundedRect(ctx, x + inset, y + inset, inner, inner, Math.max(2, size * 0.14));
-  ctx.globalAlpha = 0.13;
+  ctx.globalAlpha = 0.12;
   ctx.fillStyle = color;
   ctx.fill();
-  ctx.globalAlpha = 0.62;
+  ctx.globalAlpha = 0.5;
   ctx.strokeStyle = color;
   ctx.lineWidth = Math.max(1.5, size * 0.055);
   ctx.stroke();
@@ -141,8 +141,8 @@ export function createBoardRenderer(canvas, { cellSize = 30, columns = 10, rows 
       height * 0.12,
       height * 0.8,
     );
-    glow.addColorStop(0, 'rgba(56, 189, 248, 0.1)');
-    glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    glow.addColorStop(0, 'rgba(126, 196, 212, 0.06)');
+    glow.addColorStop(1, 'rgba(126, 196, 212, 0)');
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, width, height);
 

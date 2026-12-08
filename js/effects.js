@@ -1,6 +1,6 @@
-import { COLORS, SHAPES } from './pieces.js?v=010';
+import { COLORS, SHAPES } from './pieces.js?v=011';
 
-const FALLBACK_COLOR = '#94a3b8';
+const FALLBACK_COLOR = '#8a97a8';
 const DEFAULT_MAX_PARTICLES = 420;
 const MAX_FLASHES = 8;
 const MAX_TRAILS = 6;
@@ -132,10 +132,10 @@ function createText() {
 }
 
 const LINE_TEXT_STYLES = {
-  1: { label: 'x1', color: '#f8fafc', size: 46, scale: 1, glow: false },
-  2: { label: 'x2', color: '#fbbf24', size: 54, scale: 1.06, glow: false },
-  3: { label: 'x3', color: '#fb923c', size: 62, scale: 1.12, glow: true },
-  4: { label: 'x4', suffix: 'TETRIS!', color: '#ef4444', size: 70, scale: 1.18, glow: true },
+  1: { label: 'x1', color: '#e6ebf2', size: 46, scale: 1, glow: false },
+  2: { label: 'x2', color: '#dfc27a', size: 54, scale: 1.06, glow: false },
+  3: { label: 'x3', color: '#deaa7a', size: 62, scale: 1.12, glow: true },
+  4: { label: 'x4', suffix: 'TETRIS!', color: '#cf8b8b', size: 70, scale: 1.18, glow: true },
 };
 
 export function createEffects(canvas, {
@@ -528,7 +528,7 @@ export function createEffects(canvas, {
       spawnText({
         text: `COMBO x${comboCount}`,
         y: findFreeTextY(mainY - (style.suffix ? 112 : 44)),
-        color: '#67e8f9',
+        color: '#a6d6e0',
         size: 34,
         scale: 1.02,
         glow: true,
@@ -539,7 +539,7 @@ export function createEffects(canvas, {
 
   function missionBurst() {
     if (reduced) return;
-    const palette = ['#67e8f9', '#a78bfa', '#fbbf24', '#f8fafc'];
+    const palette = ['#a6d6e0', '#a99ad6', '#dfc27a', '#e6ebf2'];
     const originX = width / 2;
     const originY = height * 0.45;
 
@@ -762,7 +762,7 @@ export function createEffects(canvas, {
       for (let i = 0; i < flash.rows.length; i += 1) {
         const row = flash.rows[i];
         const rowTypes = flash.colors[i];
-        let tint = '#bae6fd';
+        let tint = '#b9d4e2';
         if (Array.isArray(rowTypes)) {
           for (let c = 0; c < rowTypes.length; c += 1) {
             if (rowTypes[c] && COLORS[rowTypes[c]]) {
