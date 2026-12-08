@@ -20,7 +20,7 @@
 
 1.6. El teclado sigue siendo de primera clase. Un dispositivo híbrido puede usar teclado y pad; el layout no se rompe y ninguna tecla existente cambia de significado.
 
-1.7. El layout se resuelve con CSS, pero el tamaño del tablero se mide con JavaScript: `syncCanvasSize()` toma el espacio real de `.board-area`, fija `width`/`height` inline con ratio 1:2 (máximo 300 × 600) y el canvas ajusta su backing store a CSS × `min(devicePixelRatio, 2)`. `resize`, `orientationchange`, `load` y `visualViewport` recalculan el tamaño sin reiniciar la partida.
+1.7. El layout se resuelve con CSS, pero el tamaño del tablero se mide con JavaScript: `syncCanvasSize()` toma el espacio real de `.board-area`, fija `width`/`height` inline con ratio 1:2 (máximo 360 × 720) y el canvas ajusta su backing store a CSS × `min(devicePixelRatio, 2)`. `resize`, `orientationchange`, `load` y `visualViewport` recalculan el tamaño sin reiniciar la partida.
 
 1.8. Sin dependencias, sin build y sin assets externos. Los iconos son SVG en línea y los estilos siguen la paleta actual.
 
@@ -97,11 +97,11 @@ El padding del `body` y del pad usa `max(8px, var(--safe-*))`, de modo que el no
 
 3.3.2. `.layout` usa tres áreas: `panel` (HUD), `board` (tablero) y `pad` (controles). La fila del tablero es la única flexible; HUD y pad conservan su altura.
 
-3.3.3. El tamaño final del tablero lo calcula `main.js` midiendo `.board-area`: toma el ancho disponible y la mitad del alto disponible, aplica el máximo de 300 × 600, fija `width`/`height` inline y conserva ratio 1:2. Si el espacio baja del mínimo usable, se activa el scroll vertical de degradación.
+3.3.3. El tamaño final del tablero lo calcula `main.js` midiendo `.board-area`: toma el ancho disponible y la mitad del alto disponible, aplica el máximo de 360 × 720 (1,2 × el tamaño lógico de 300 × 600), fija `width`/`height` inline y conserva ratio 1:2. Si el espacio baja del mínimo usable, se activa el scroll vertical de degradación.
 
 3.3.4. La cabecera grande (`.masthead`) se oculta visualmente en compacto vertical, pero el `h1` se conserva para lectores de pantalla con una utilidad `.visually-hidden`. La etiqueta `SRS · 7-bag · canvas` no se muestra.
 
-3.3.5. El HUD compacto ocupa una sola franja de 48–56 px. Muestra puntos, nivel, líneas, la siguiente pieza y el hold en miniaturas de 36–44 px. En anchos menores de 360 px se acortan las etiquetas (`PTS`, `NIV`, `LÍN`) antes que reducir los valores o provocar desbordamiento. El botón de sonido pasa a icono de 44 × 44 px sin perder `aria-pressed` ni `aria-label`.
+3.3.5. El HUD compacto mide 130 px como máximo: una primera franja de 44–54 px con puntos, nivel, líneas, siguiente, hold y sonido, y debajo la tarjeta de misión. Las miniaturas miden 34–44 px y el botón de sonido 44 × 44 px sin perder `aria-pressed` ni `aria-label`. En anchos menores de 360 px se acortan las etiquetas (`PTS`, `NIV`, `LÍN`) antes que reducir los valores o provocar desbordamiento. El espacio liberado se cede al tablero, que en 390 × 844 mide unos 294 × 588 px (celda ≈ 29,4 px).
 
 3.3.6. El pad ocupa como máximo 360 px de ancho, se centra bajo el tablero y queda por encima de la safe area inferior.
 
@@ -123,7 +123,7 @@ El padding del `body` y del pad usa `max(8px, var(--safe-*))`, de modo que el no
 
 3.4.2. `.layout` usa dos columnas: tablero a la izquierda y una columna de 200–240 px a la derecha con HUD compacto, pad y sonido. La cabecera se oculta.
 
-3.4.3. El tablero se limita por altura: ancho = `min(300px, (100dvh - 2 * gutter) / 2)`. A 390 px de alto mide unos 187 px; a 768 px, 300 px.
+3.4.3. El tablero se limita por altura: ancho = `min(360px, (100dvh - 2 * gutter) / 2)`. A 390 px de alto mide unos 187 px; a 768 px, 360 px.
 
 3.4.4. El pad se reordena a 3 columnas × 3 filas si la columna derecha no admite la distribución 4 + 3 sin bajar de 44 px por botón. El orden de las acciones no cambia.
 
@@ -133,13 +133,13 @@ El padding del `body` y del pad usa `max(8px, var(--safe-*))`, de modo que el no
 
 3.5.1. Se mantienen dos columnas: tablero a la izquierda y panel completo a la derecha (puntos, siguiente, hold, sonido). El pad se coloca debajo del tablero, dentro de la misma columna.
 
-3.5.2. El tablero se limita a 300 px de ancho y también por altura:
+3.5.2. El tablero se limita a 360 px de ancho y también por altura:
 
 ```css
-min(300px, (100dvh - cabecera - pad - huecos - padding) / 2)
+min(360px, (100dvh - cabecera - pad - huecos - padding) / 2)
 ```
 
-En un iPad de 1024 px de alto mide 300 px; en uno de 768 px se reduce para que el pad quepa sin scroll.
+En un iPad de 1024 px de alto mide 360 px; en uno de 768 px se reduce para que el pad quepa sin scroll.
 
 3.5.3. La tarjeta de controles de teclado se oculta en puntero grueso. El panel conserva la jerarquía visual actual.
 
@@ -351,7 +351,7 @@ Devuelve `{ update(dt), releaseAll(), sync(), getState(), destroy() }`. No impor
 - **320 × 568 px:** el layout cabe sin scroll, el tablero no baja de 180 px de ancho, el pad conserva 44 px por botón y no hay scroll horizontal.
 - **390 × 844 px con notch:** el HUD respeta la safe area superior, el pad queda por encima de la barra de gestos y nada queda bajo la cámara.
 - **iPhone en horizontal:** el notch izquierdo/derecho no tapa el tablero ni el pad; el layout usa dos columnas.
-- **iPad 768 × 1024:** tablero de hasta 300 px, panel a la derecha, pad debajo; todo visible sin scroll.
+- **iPad 768 × 1024:** tablero de hasta 360 px, panel a la derecha, pad debajo; todo visible sin scroll.
 - **iPad 1024 × 768 en horizontal:** el tablero se limita por altura y no empuja el pad fuera de la pantalla.
 - **Ventana de escritorio estrecha:** aparece el pad y se oculta la tarjeta de controles; el teclado sigue funcionando.
 - **Portátil táctil con ratón:** el pad aparece si el puntero principal es grueso; si es fino, se oculta y el teclado manda.
@@ -470,7 +470,7 @@ Repetir la medición de p95 con música, efectos y pad activos, manteniendo izqu
 | CA-01 | El viewport incluye `viewport-fit=cover` y no hay scroll horizontal en 320, 360, 390, 768 ni en horizontal. |
 | CA-02 | En 320 × 568 y 390 × 844 el HUD, el tablero y el pad caben sin scroll; el tablero mantiene 1:2 y mide entre 180 y 360 px de ancho. |
 | CA-03 | En horizontal el tablero queda a la izquierda y el HUD, pad y sonido a la derecha, sin solaparse ni salirse de la pantalla. |
-| CA-04 | En tablet vertical el tablero, el panel y el pad caben sin scroll; el tablero no supera 300 px. |
+| CA-04 | En tablet vertical el tablero, el panel y el pad caben sin scroll; el tablero no supera 360 px. |
 | CA-05 | En escritorio ancho con puntero fino se conserva el layout actual, el pad está oculto y la tarjeta de controles visible. |
 | CA-06 | El pad tiene siete botones de al menos 44 × 44 px, con etiqueta, `aria-label`, icono, foco visible y estado pulsado. |
 | CA-07 | Izquierda y derecha repiten con DAS 150 ms y ARR 40 ms, la última dirección manda y soltar detiene la repetición. |

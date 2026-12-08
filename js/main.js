@@ -1,10 +1,10 @@
-import { Game } from './game.js?v=007';
-import { createEffects } from './effects.js?v=007';
-import { createInput } from './input.js?v=007';
-import { createAudio } from './audio.js?v=007';
-import { createTouchControls } from './touch.js?v=007';
-import { createBoardRenderer, createPreviewRenderer } from './render.js?v=007';
-import { createMissionTracker } from './missions.js?v=007';
+import { Game } from './game.js?v=008';
+import { createEffects } from './effects.js?v=008';
+import { createInput } from './input.js?v=008';
+import { createAudio } from './audio.js?v=008';
+import { createTouchControls } from './touch.js?v=008';
+import { createBoardRenderer, createPreviewRenderer } from './render.js?v=008';
+import { createMissionTracker } from './missions.js?v=008';
 
 const game = new Game();
 
@@ -21,7 +21,9 @@ const effects = createEffects(document.getElementById('effects'), {
   container: playfield,
 });
 
-const MAX_BOARD_WIDTH = boardRenderer.width;
+// En pantallas con espacio (móvil alto o tablet) el tablero puede crecer un
+// 20 % por encima del tamaño lógico de 300 px; las piezas se ven más grandes.
+const MAX_BOARD_WIDTH = Math.round(boardRenderer.width * 1.2);
 
 // Ajusta el tablero al espacio disponible sin romper la proporción 1:2 (letterboxing)
 // y sincroniza el backing store de los canvas con el tamaño CSS y el DPR.
