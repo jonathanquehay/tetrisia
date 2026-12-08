@@ -152,6 +152,26 @@ test('el temblor de líneas escala y restaura el transform', () => {
   assert.equal(container.style.transform, '');
 });
 
+test('el temblor se amplifica con puntero grueso', () => {
+  const original = globalThis.matchMedia;
+  globalThis.matchMedia = (query) => ({
+    matches: query.includes('pointer: coarse'),
+    addEventListener() {},
+    removeEventListener() {},
+  });
+  try {
+    const container = { style: { transform: '' } };
+    const effects = createEffects(createStubCanvas(), { container });
+    effects.handle('lines', { rows: [19], colors: [Array(10).fill('I')], count: 1 });
+    effects.update(33);
+    const match = /translate3d\((-?[\d.]+)px/.exec(container.style.transform);
+    const mobile = match ? Math.abs(Number(match[1])) : 0;
+    assert.ok(mobile >= 8, `temblor móvil de una línea: ${mobile}`);
+  } finally {
+    globalThis.matchMedia = original;
+  }
+});
+
 test('reduced motion desactiva partículas y estela', () => {
   const original = globalThis.matchMedia;
   globalThis.matchMedia = () => ({

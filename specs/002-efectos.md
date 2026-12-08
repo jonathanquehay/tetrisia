@@ -75,6 +75,8 @@
 
 3.3.5. El temblor nunca desplaza el layout ni cambia el tamaño del canvas.
 
+3.3.6. En punteros gruesos (móvil y tablet) el desplazamiento horizontal se multiplica por 1,8, el vertical por 1,35 y la duración por 1,15, para que la sacudida se perciba a la distancia de uso del teléfono. En escritorio con puntero fino se mantienen los valores base.
+
 ### 3.4 Pieza fantasma con brillo
 
 3.4.1. La fantasma existente en `render.js` se mantiene, pero la capa de efectos añade un halo exterior suave y pulsante alrededor de las celdas de la posición de caída, sin duplicar su contorno interior.

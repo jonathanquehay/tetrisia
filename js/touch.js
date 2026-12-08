@@ -1,4 +1,4 @@
-import { ARR_MS, DAS_MS } from './input.js?v=009';
+import { ARR_MS, DAS_MS } from './input.js?v=010';
 
 export const TAP_SLOP_PX = 10;
 export const SWIPE_STEP_PX = 24;

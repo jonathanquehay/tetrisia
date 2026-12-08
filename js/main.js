@@ -1,10 +1,10 @@
-import { Game } from './game.js?v=009';
-import { createEffects } from './effects.js?v=009';
-import { createInput } from './input.js?v=009';
-import { createAudio } from './audio.js?v=009';
-import { createTouchControls } from './touch.js?v=009';
-import { createBoardRenderer, createPreviewRenderer } from './render.js?v=009';
-import { createMissionTracker } from './missions.js?v=009';
+import { Game } from './game.js?v=010';
+import { createEffects } from './effects.js?v=010';
+import { createInput } from './input.js?v=010';
+import { createAudio } from './audio.js?v=010';
+import { createTouchControls } from './touch.js?v=010';
+import { createBoardRenderer, createPreviewRenderer } from './render.js?v=010';
+import { createMissionTracker } from './missions.js?v=010';
 
 const game = new Game();
 

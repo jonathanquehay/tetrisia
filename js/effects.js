@@ -1,4 +1,4 @@
-import { COLORS, SHAPES } from './pieces.js?v=009';
+import { COLORS, SHAPES } from './pieces.js?v=010';
 
 const FALLBACK_COLOR = '#94a3b8';
 const DEFAULT_MAX_PARTICLES = 420;
@@ -176,6 +176,15 @@ export function createEffects(canvas, {
   let reduced = typeof globalThis.matchMedia === 'function'
     && globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  // En móvil/tablet el tablero se mira más lejos y el temblor se percibe menos:
+  // se amplifica el desplazamiento (más horizontal que vertical para no invadir
+  // el panel ni el pad) y se alarga un poco cada sacudida.
+  const coarsePointer = typeof globalThis.matchMedia === 'function'
+    && globalThis.matchMedia('(pointer: coarse)').matches;
+  const shakeX = coarsePointer ? 1.8 : 1;
+  const shakeY = coarsePointer ? 1.35 : 1;
+  const shakeDuration = coarsePointer ? 1.15 : 1;
+
   function resetFreeList() {
     freeCount = particles.length;
     for (let i = 0; i < freeCount; i += 1) freeStack[i] = i;
@@ -339,7 +348,7 @@ export function createEffects(canvas, {
     const current = remaining > 0 ? shake.amplitude * (remaining / shake.duration) : 0;
     if (amplitude < current) return;
     shake.amplitude = amplitude;
-    shake.duration = duration;
+    shake.duration = duration * shakeDuration;
     shake.time = 0;
   }
 
@@ -671,8 +680,8 @@ export function createEffects(canvas, {
     // fotogramas consecutivos, así que el golpe se ve aunque el móvil vaya a 60 Hz.
     const amplitude = shake.amplitude * Math.pow(decay, 1.5);
     const phase = shake.time * 0.057;
-    const x = Math.round(Math.sin(phase) * amplitude * 4) / 4;
-    const y = Math.round(Math.cos(phase) * amplitude * 0.5 * 4) / 4;
+    const x = Math.round(Math.sin(phase) * amplitude * shakeX * 4) / 4;
+    const y = Math.round(Math.cos(phase) * amplitude * 0.5 * shakeY * 4) / 4;
     const next = `translate3d(${x}px, ${y}px, 0)`;
     if (next === lastTransform) return;
     lastTransform = next;
