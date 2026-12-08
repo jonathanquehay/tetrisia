@@ -19,13 +19,14 @@ jugador a cumplir misiones para avanzar de nivel.
 1. Cada nivel tiene una misión principal que hay que cumplir para pasar al siguiente.
 2. Tipos de misión:
    - Limpiar N líneas.
+   - Limpiar N líneas sencillas (solo cuentan las limpiezas de una línea).
    - Hacer N dobles, triples o Tetris.
    - Alcanzar N puntos.
    - Lograr un combo de N.
    - Sobrevivir N segundos.
    - Limpiar N líneas sin rotar más de X veces (misión especial).
 3. Lista inicial (data-driven, en `js/missions.js`):
-   - Nivel 1: limpiar 5 líneas. Nivel 2: hacer 2 dobles. Nivel 3: alcanzar 2000 puntos.
+   - Nivel 1: limpiar 5 líneas sencillas (un doble o un Tetris no cuenta). Nivel 2: hacer 2 dobles. Nivel 3: alcanzar 2000 puntos.
    - Nivel 4: lograr un combo x3. Nivel 5: hacer 1 Tetris. Del nivel 6 en adelante: misiones aleatorias con dificultad creciente.
 4. El HUD muestra la misión actual, una barra de progreso y el texto "2/5".
 5. Al completarla: mensaje "MISIÓN CUMPLIDA", sonido, partículas y paso al siguiente nivel con su nueva misión.
@@ -44,5 +45,6 @@ jugador a cumplir misiones para avanzar de nivel.
 - Limpiar 1, 2, 3 y 4 líneas muestra x1, x2, x3 y x4 correctos.
 - El combo sube y se reinicia como se describe.
 - Una misión completada avanza el nivel y carga la siguiente.
+- En el nivel 1 solo suman las limpiezas sencillas: dobles, triples y Tetris dejan el contador igual.
 - No se avanza de nivel si la misión no se cumple.
 - Sin errores en consola; los 60 fps se mantienen.

@@ -3,6 +3,7 @@
 
 export const MISSION_TYPES = Object.freeze([
   'lines',
+  'singles',
   'doubles',
   'triples',
   'tetris',
@@ -36,6 +37,8 @@ function describe(type, target, limit) {
   switch (type) {
     case 'lines':
       return `Limpia ${target} líneas`;
+    case 'singles':
+      return `Limpia ${target} líneas sencillas`;
     case 'doubles':
       return `Haz ${target} ${target === 1 ? 'doble' : 'dobles'}`;
     case 'triples':
@@ -80,7 +83,7 @@ function normalizeMission(mission, level) {
 // Lista fija de los primeros niveles. A partir de aquí las misiones son
 // aleatorias con dificultad creciente.
 export const FIXED_MISSIONS = Object.freeze([
-  Object.freeze({ type: 'lines', target: 5, text: 'Limpia 5 líneas' }),
+  Object.freeze({ type: 'singles', target: 5, text: 'Limpia 5 líneas sencillas' }),
   Object.freeze({ type: 'doubles', target: 2, text: 'Haz 2 dobles' }),
   Object.freeze({ type: 'score', target: 2000, text: 'Alcanza 2.000 puntos' }),
   Object.freeze({ type: 'combo', target: 3, text: 'Logra un combo x3' }),
@@ -96,6 +99,8 @@ export function randomMission(level, random = Math.random) {
   switch (type) {
     case 'lines':
       return { type, target: 6 + Math.floor(step / 2) * 2 };
+    case 'singles':
+      return { type, target: 4 + Math.floor(step / 2) };
     case 'doubles':
       return { type, target: 2 + Math.floor(step / 3) };
     case 'triples':
@@ -190,6 +195,10 @@ export function createMissionTracker({
       case 'lines':
       case 'noRotate':
         state.progress += count;
+        break;
+      case 'singles':
+        // Solo las limpiezas de una línea cuentan para esta misión.
+        if (count === 1) state.progress += 1;
         break;
       case 'doubles':
         if (count === 2) state.progress += 1;

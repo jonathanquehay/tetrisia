@@ -8,17 +8,27 @@ import {
   randomMission,
 } from '../js/missions.js';
 
-test('la lista fija empieza en limpiar cinco líneas', () => {
+test('la lista fija empieza en limpiar cinco líneas sencillas', () => {
   const tracker = createMissionTracker({ random: () => 0 });
   const state = tracker.getProgress();
 
   assert.equal(FIXED_MISSIONS.length, 5);
   assert.equal(state.level, 1);
-  assert.equal(state.mission.type, 'lines');
+  assert.equal(state.mission.type, 'singles');
   assert.equal(state.target, 5);
   assert.equal(state.progress, 0);
   assert.equal(state.finished, false);
-  assert.match(state.mission.text, /5 líneas/);
+  assert.match(state.mission.text, /5 líneas sencillas/);
+});
+
+test('la primera misión solo cuenta limpiezas de una línea', () => {
+  const tracker = createMissionTracker({ random: () => 0 });
+
+  assert.equal(tracker.handle('linesCleared', { count: 2, combo: 1 }).progress, 0);
+  assert.equal(tracker.handle('linesCleared', { count: 4, combo: 2 }).progress, 0);
+  assert.equal(tracker.handle('linesCleared', { count: 3, combo: 3 }).progress, 0);
+  assert.equal(tracker.handle('linesCleared', { count: 1, combo: 4 }).progress, 1);
+  assert.equal(tracker.handle('linesCleared', { count: 1, combo: 5 }).progress, 2);
 });
 
 test('una misión se completa solo al llegar al objetivo', () => {
@@ -44,13 +54,20 @@ test('una misión se completa solo al llegar al objetivo', () => {
 test('el excedente se descarta y la siguiente misión empieza en cero', () => {
   const tracker = createMissionTracker({ random: () => 0 });
 
-  const first = tracker.handle('linesCleared', { count: 4, combo: 1, score: 400 });
-  assert.equal(first.progress, 4);
-  assert.equal(first.completed, false);
+  for (let i = 1; i <= 4; i += 1) {
+    const result = tracker.handle('linesCleared', { count: 1, combo: i, score: i * 100 });
+    assert.equal(result.progress, i);
+    assert.equal(result.completed, false);
+  }
 
-  const second = tracker.handle('linesCleared', { count: 4, combo: 2, score: 800 });
+  const second = tracker.handle('linesCleared', { count: 1, combo: 5, score: 500 });
   assert.equal(second.completed, true);
   assert.equal(second.progress, 5);
+
+  // Un evento extra tras completar no debe desbordar el objetivo.
+  const overflow = tracker.handle('linesCleared', { count: 4, combo: 6, score: 900 });
+  assert.equal(overflow.completed, false);
+  assert.equal(overflow.progress, 5);
 
   const next = tracker.start(2);
   assert.equal(next.mission.type, 'doubles');
@@ -144,7 +161,7 @@ test('reset vuelve al nivel uno y a la primera misión', () => {
 
   const state = tracker.reset();
   assert.equal(state.level, 1);
-  assert.equal(state.mission.type, 'lines');
+  assert.equal(state.mission.type, 'singles');
   assert.equal(state.progress, 0);
   assert.equal(state.finished, false);
 });
