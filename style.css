@@ -692,18 +692,18 @@ kbd {
     position: relative;
     z-index: 3;
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: stretch;
-    align-content: start;
     gap: 4px;
     width: 100%;
     min-height: 48px;
   }
 
   .stats {
-    flex: 0 0 auto;
+    flex: 0 1 auto;
+    min-width: 0;
     display: grid;
-    grid-template-columns: repeat(3, auto);
+    grid-template-columns: repeat(3, minmax(0, auto));
     gap: 0;
     margin: 0;
     border: 1px solid var(--panel-border);
