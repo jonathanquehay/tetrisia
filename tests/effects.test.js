@@ -122,6 +122,36 @@ test('la disolución respeta el pool y reset la vacía', () => {
   assert.equal(effects.getParticleCount(), 0);
 });
 
+test('el temblor de líneas escala y restaura el transform', () => {
+  const container = { style: { transform: '' } };
+  const effects = createEffects(createStubCanvas(), { container });
+  const readX = () => {
+    const match = /translate3d\((-?[\d.]+)px/.exec(container.style.transform);
+    return match ? Math.abs(Number(match[1])) : 0;
+  };
+
+  effects.handle('lines', { rows: [19], colors: [Array(10).fill('I')], count: 1 });
+  effects.update(33);
+  const single = readX();
+  for (let i = 0; i < 20; i += 1) effects.update(50);
+  assert.equal(container.style.transform, '');
+
+  effects.handle('lines', {
+    rows: [16, 17, 18, 19],
+    colors: Array.from({ length: 4 }, () => Array(10).fill('I')),
+    count: 4,
+  });
+  effects.update(33);
+  const tetris = readX();
+
+  assert.ok(single >= 4, `temblor de una línea: ${single}`);
+  assert.ok(tetris >= 11, `temblor de Tetris: ${tetris}`);
+  assert.ok(tetris > single * 2, `el Tetris debe sacudir más: ${tetris} vs ${single}`);
+
+  for (let i = 0; i < 20; i += 1) effects.update(50);
+  assert.equal(container.style.transform, '');
+});
+
 test('reduced motion desactiva partículas y estela', () => {
   const original = globalThis.matchMedia;
   globalThis.matchMedia = () => ({

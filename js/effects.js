@@ -1,4 +1,4 @@
-import { COLORS, SHAPES } from './pieces.js?v=008';
+import { COLORS, SHAPES } from './pieces.js?v=009';
 
 const FALLBACK_COLOR = '#94a3b8';
 const DEFAULT_MAX_PARTICLES = 420;
@@ -440,8 +440,8 @@ export function createEffects(canvas, {
     }
 
     if (!reduced) {
-      const amplitude = lineCount >= 4 ? 8 : Math.min(4, 1.1 + lineCount * 0.8);
-      const duration = lineCount >= 4 ? 420 : 170;
+      const amplitude = lineCount >= 4 ? 18 : 7 + (lineCount - 1) * 2;
+      const duration = lineCount >= 4 ? 480 : 220;
       triggerShake(amplitude, duration);
     }
   }
@@ -569,7 +569,7 @@ export function createEffects(canvas, {
     }
 
     addTrail(xs, minY, maxY + distance, color);
-    triggerShake(Math.min(6, 1.5 + distance * 0.2), 150);
+    triggerShake(Math.min(10, 3 + distance * 0.28), 180);
 
     const streaks = Math.min(12, 4 + Math.floor(distance / 4));
     for (let i = 0; i < streaks; i += 1) {
@@ -667,10 +667,12 @@ export function createEffects(canvas, {
       return;
     }
     const decay = 1 - shake.time / shake.duration;
-    const amplitude = shake.amplitude * decay * decay;
-    const phase = shake.time * 0.09;
-    const x = Math.round(Math.sin(phase * 2.1) * amplitude * 4) / 4;
-    const y = Math.round(Math.cos(phase * 2.7) * amplitude * 0.7 * 4) / 4;
+    // Oscilación de ~9 Hz con caída suave (decay^1.5): los picos caen en
+    // fotogramas consecutivos, así que el golpe se ve aunque el móvil vaya a 60 Hz.
+    const amplitude = shake.amplitude * Math.pow(decay, 1.5);
+    const phase = shake.time * 0.057;
+    const x = Math.round(Math.sin(phase) * amplitude * 4) / 4;
+    const y = Math.round(Math.cos(phase) * amplitude * 0.5 * 4) / 4;
     const next = `translate3d(${x}px, ${y}px, 0)`;
     if (next === lastTransform) return;
     lastTransform = next;

@@ -65,13 +65,13 @@
 
 ### 3.3 Temblor de pantalla
 
-3.3.1. El hard drop produce un temblor de 2–6 px de amplitud y 120–180 ms, escalado con la distancia caída.
+3.3.1. El hard drop produce un temblor visible de 3–7 px de amplitud y 180 ms, escalado con la distancia caída.
 
-3.3.2. Limpiar 4 líneas (Tetris) produce un temblor de 6–9 px y 350–500 ms.
+3.3.2. Limpiar 4 líneas (Tetris) produce un temblor visible de ~15 px y 480 ms.
 
-3.3.3. Limpiar 1–3 líneas produce un temblor más suave (1–4 px) y corto; es opcional y nunca debe tapar el destello.
+3.3.3. Limpiar 1–3 líneas produce un temblor de 5–8 px y 220 ms; nunca debe tapar el destello.
 
-3.3.4. El temblor se aplica con `transform: translate3d(...)` al contenedor del tablero, decae hasta cero y se restaura a `''` al terminar, al reiniciar y en game over.
+3.3.4. La envolvente decae como `(1 - t/duración)^1,5` y la oscilación es de ~9 Hz, pensada para que los picos caigan en fotogramas consecutivos y el golpe se perciba también a 60 Hz. El temblor se aplica con `transform: translate3d(...)` al contenedor del tablero, decae hasta cero y se restaura a `''` al terminar, al reiniciar y en game over.
 
 3.3.5. El temblor nunca desplaza el layout ni cambia el tamaño del canvas.
 
