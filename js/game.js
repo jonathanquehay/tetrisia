@@ -75,6 +75,8 @@ export class Game {
     this.score = 0;
     this.level = 1;
     this.lines = 0;
+    this.combo = 0;
+    this.elapsed = 0;
     this.status = 'playing';
     this.gravityAccumulator = 0;
     this.lockTimer = 0;
@@ -269,30 +271,51 @@ export class Game {
     this.board.lock(cells, type);
     const fullRows = this.board.getFullRows();
     const clearedColors = fullRows.map((row) => this.board.grid[row].slice());
+    const cleared = fullRows.length;
+    // Combo de limpiezas consecutivas: sube con cada bloqueo que limpia y
+    // vuelve a cero en cuanto una pieza se bloquea sin limpiar.
+    this.combo = cleared > 0 ? this.combo + 1 : 0;
+
     this.emit('lock', {
       type,
       cells: cells.map((cell) => ({ x: cell.x, y: cell.y })),
-      cleared: fullRows.length,
+      cleared,
+      combo: this.combo,
+      score: this.score,
     });
-    const cleared = this.board.clearLines();
-    const previousLevel = this.level;
 
     if (cleared > 0) {
+      this.board.clearLines();
       this.score += (LINE_SCORES[cleared] ?? 0) * this.level;
       this.lines += cleared;
-      this.level = Math.floor(this.lines / 10) + 1;
-      this.emit('lines', {
+
+      const linePayload = {
         rows: fullRows,
         colors: clearedColors,
         count: cleared,
-      });
-      if (this.level > previousLevel) {
-        this.emit('levelup', { level: this.level });
-      }
+        combo: this.combo,
+        totalLines: this.lines,
+        score: this.score,
+        level: this.level,
+      };
+
+      // `lines` sigue alimentando los efectos existentes; `linesCleared` es el
+      // evento de dominio que consumen audio y misiones.
+      this.emit('lines', linePayload);
+      this.emit('linesCleared', linePayload);
     }
 
     this.active = null;
     this.spawnNext();
+  }
+
+  setLevel(level) {
+    const next = Math.max(1, Math.floor(Number(level) || 1));
+    if (next === this.level) return false;
+    this.level = next;
+    this.gravityAccumulator = 0;
+    this.emit('levelup', { level: this.level });
+    return true;
   }
 
   update(dt, { softDrop = this.softDrop } = {}) {
@@ -324,6 +347,11 @@ export class Game {
       }
     } else {
       this.lockTimer = 0;
+    }
+
+    if (this.status === 'playing') {
+      this.elapsed += dt;
+      this.emit('tick', { dt, elapsed: this.elapsed, level: this.level });
     }
   }
 

@@ -4,6 +4,7 @@ import { createInput } from './input.js';
 import { createAudio } from './audio.js';
 import { createTouchControls } from './touch.js';
 import { createBoardRenderer, createPreviewRenderer } from './render.js';
+import { createMissionTracker } from './missions.js';
 
 const game = new Game();
 
@@ -61,8 +62,11 @@ globalThis.visualViewport?.addEventListener('resize', requestCanvasSync);
 syncCanvasSize();
 
 const audio = createAudio();
+const missions = createMissionTracker();
+let missionState = missions.getProgress();
+let missionToastTimer = null;
 
-for (const name of ['lock', 'lines', 'harddrop', 'gameover', 'reset']) {
+for (const name of ['lock', 'lines', 'linesCleared', 'harddrop', 'gameover', 'reset']) {
   game.on(name, (payload) => effects.handle(name, payload));
 }
 
@@ -100,7 +104,7 @@ game.on('reset', syncMusicState);
 audio.setMusicState('playing');
 
 // Handle de depuración para verificación manual y pruebas de navegador.
-globalThis.__tetris = { game, effects, audio, boardRenderer };
+globalThis.__tetris = { game, effects, audio, boardRenderer, missions };
 const nextRenderer = createPreviewRenderer(document.getElementById('next'), {
   cellSize: 22,
   columns: 4,
@@ -120,10 +124,93 @@ const ui = {
   finalScore: document.getElementById('final-score'),
   nextCard: document.getElementById('next-card'),
   holdCard: document.getElementById('hold-card'),
+  missionCard: document.getElementById('mission-card'),
+  missionLevel: document.querySelector('[data-mission-level]'),
+  missionText: document.querySelector('[data-mission-text]'),
+  missionCount: document.querySelector('[data-mission-count]'),
+  missionFill: document.querySelector('[data-mission-fill]'),
+  missionBar: document.querySelector('[data-mission-bar]'),
+  missionToast: document.getElementById('mission-toast'),
 };
 
 const numberFormat = new Intl.NumberFormat('es-ES');
 let hudSignature = '';
+
+function hideMissionToast() {
+  if (missionToastTimer !== null) {
+    clearTimeout(missionToastTimer);
+    missionToastTimer = null;
+  }
+  if (!ui.missionToast) return;
+  ui.missionToast.classList.remove('is-visible');
+  ui.missionToast.hidden = true;
+}
+
+function showMissionToast() {
+  if (!ui.missionToast) return;
+  if (missionToastTimer !== null) clearTimeout(missionToastTimer);
+  ui.missionToast.hidden = false;
+  ui.missionToast.classList.remove('is-visible');
+  // Reinicia la transición aunque el mensaje anterior siga visible.
+  void ui.missionToast.offsetWidth;
+  ui.missionToast.classList.add('is-visible');
+  missionToastTimer = setTimeout(() => {
+    missionToastTimer = null;
+    hideMissionToast();
+  }, 1600);
+}
+
+// Una misma jugada puede emitir varios eventos (lock y linesCleared). Al
+// completar una misión se bloquean los eventos restantes de esa jugada para
+// que el excedente no cuente en la misión siguiente; el tick del frame lo
+// vuelve a habilitar.
+let missionEventLock = false;
+
+function handleMissionEvent(name, payload) {
+  if (name === 'tick') missionEventLock = false;
+  if (missionEventLock) return;
+
+  const result = missions.handle(name, payload);
+  missionState = missions.getProgress();
+  if (!result.completed) return;
+
+  missionEventLock = true;
+  const nextLevel = game.level + 1;
+  showMissionToast();
+  audio.play('mission');
+  effects.handle('mission', {});
+  game.setLevel(nextLevel);
+  missions.start(nextLevel);
+  missionState = missions.getProgress();
+  hudSignature = '';
+}
+
+for (const name of ['linesCleared', 'lock', 'tick', 'rotate']) {
+  game.on(name, (payload) => handleMissionEvent(name, payload));
+}
+
+game.on('reset', () => {
+  missionEventLock = false;
+  missions.reset(1);
+  missionState = missions.getProgress();
+  hideMissionToast();
+  hudSignature = '';
+});
+game.on('gameover', hideMissionToast);
+
+function syncMissionHud() {
+  if (!missionState.mission) return;
+  const { mission, progress, target, ratio } = missionState;
+  if (ui.missionLevel) ui.missionLevel.textContent = `Nivel ${game.level}`;
+  if (ui.missionText) ui.missionText.textContent = mission.text;
+  if (ui.missionCount) ui.missionCount.textContent = `${progress}/${target}`;
+  if (ui.missionFill) ui.missionFill.style.width = `${Math.round(ratio * 100)}%`;
+  if (ui.missionBar) {
+    ui.missionBar.setAttribute('aria-valuemax', String(target));
+    ui.missionBar.setAttribute('aria-valuenow', String(progress));
+    ui.missionBar.setAttribute('aria-valuetext', `${progress} de ${target}`);
+  }
+}
 
 const soundToggle = document.getElementById('sound-toggle');
 
@@ -166,6 +253,9 @@ function syncHud() {
     game.holdType ?? '-',
     game.canHold,
     game.status,
+    missionState.mission?.id ?? '-',
+    missionState.progress,
+    missionState.target,
   ].join('|');
 
   if (signature === hudSignature) return;
@@ -174,6 +264,7 @@ function syncHud() {
   ui.score.textContent = numberFormat.format(game.score);
   ui.level.textContent = String(game.level);
   ui.lines.textContent = numberFormat.format(game.lines);
+  syncMissionHud();
 
   nextRenderer.draw(nextType);
   holdRenderer.draw(game.holdType);

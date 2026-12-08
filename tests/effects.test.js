@@ -4,7 +4,7 @@ import { createEffects } from '../js/effects.js';
 
 function createStubCanvas() {
   const gradient = { addColorStop() {} };
-  const stats = { fillRect: 0, stroke: 0, drawImage: 0, roundRect: 0 };
+  const stats = { fillRect: 0, stroke: 0, drawImage: 0, roundRect: 0, fillText: 0 };
   const ctx = {
     globalAlpha: 1,
     globalCompositeOperation: 'source-over',
@@ -33,6 +33,9 @@ function createStubCanvas() {
     },
     fillRect() {
       stats.fillRect += 1;
+    },
+    fillText() {
+      stats.fillText += 1;
     },
     drawImage() {
       stats.drawImage += 1;
@@ -224,4 +227,55 @@ test('con movimiento reducido el destello de líneas sigue dibujándose', () => 
     if (original === undefined) delete globalThis.matchMedia;
     else globalThis.matchMedia = original;
   }
+});
+
+test('las líneas crean el texto flotante y el combo lo acompaña', () => {
+  const canvas = createStubCanvas();
+  const effects = createEffects(canvas);
+
+  effects.handle('linesCleared', { rows: [16, 17, 18, 19], count: 4, combo: 2 });
+  assert.equal(effects.getFloatingTextCount(), 2);
+  assert.equal(effects.getQuality().activeTexts, 2);
+  assert.equal(effects.getQuality().maxTexts, 8);
+
+  effects.update(16);
+  effects.draw();
+  assert.ok(canvas.stats.fillText >= 2);
+
+  for (let i = 0; i < 16; i += 1) effects.update(50);
+  assert.equal(effects.getFloatingTextCount(), 0);
+});
+
+test('reset limpia los textos flotantes', () => {
+  const effects = createEffects(createStubCanvas());
+  effects.handle('linesCleared', { rows: [19], count: 1, combo: 1 });
+  assert.equal(effects.getFloatingTextCount(), 1);
+
+  effects.reset();
+  assert.equal(effects.getFloatingTextCount(), 0);
+
+  effects.handle('linesCleared', { rows: [19], count: 1, combo: 1 });
+  assert.equal(effects.getFloatingTextCount(), 1);
+});
+
+test('el pool de textos está acotado a ocho', () => {
+  const effects = createEffects(createStubCanvas());
+
+  for (let i = 0; i < 12; i += 1) {
+    effects.handle('linesCleared', { rows: [19], count: 4, combo: 3 });
+  }
+
+  assert.ok(effects.getFloatingTextCount() <= 8);
+  assert.ok(effects.getFloatingTextCount() > 0);
+});
+
+test('la misión completada emite partículas de celebración', () => {
+  const effects = createEffects(createStubCanvas(), { maxParticles: 200 });
+  effects.handle('mission', {});
+  assert.ok(effects.getParticleCount() > 0);
+  assert.ok(effects.getParticleCount() <= 90);
+
+  effects.handle('gameover', {});
+  assert.equal(effects.getParticleCount(), 0);
+  assert.equal(effects.getFloatingTextCount(), 0);
 });

@@ -19,6 +19,7 @@ export const CUE_DURATIONS = Object.freeze({
   line: 0.2,
   tetris: 0.31,
   levelup: 0.26,
+  mission: 0.4,
   gameover: 0.66,
   restart: 0.08,
 });
@@ -32,6 +33,7 @@ const CUE_PRIORITY = {
   harddrop: 5,
   line: 6,
   levelup: 9,
+  mission: 8,
   tetris: 10,
   gameover: 11,
 };
@@ -306,6 +308,12 @@ export function createAudio({
     },
     levelup() {
       return arpeggio([440, 554.37, 659.25, 880], 0.055, 0.1);
+    },
+    mission() {
+      return [
+        ...arpeggio([523.25, 659.25, 783.99, 1046.5, 1567.98], 0.06, 0.11),
+        startTone({ freq: 1046.5, type: 'triangle', duration: 0.24, gain: 0.08, filter: 3200, when: 0.3 }),
+      ];
     },
     gameover() {
       return [

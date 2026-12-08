@@ -350,7 +350,7 @@ test('move, rotate y hold emiten solo cuando la acción tiene éxito', () => {
   assert.equal(events[2][1].type, game.active.type);
 });
 
-test('lock informa líneas y levelup se emite al subir de nivel', () => {
+test('lock informa líneas y el nivel no sube solo por líneas', () => {
   const game = newGame();
   for (let x = 0; x < 10; x += 1) game.board.grid[19][x] = 'I';
   for (const x of [3, 4, 5]) game.board.grid[19][x] = null;
@@ -359,6 +359,7 @@ test('lock informa líneas y levelup se emite al subir de nivel', () => {
   const events = [];
   game.on('lock', (payload) => events.push(['lock', payload]));
   game.on('lines', (payload) => events.push(['lines', payload]));
+  game.on('linesCleared', (payload) => events.push(['linesCleared', payload]));
   game.on('levelup', (payload) => events.push(['levelup', payload]));
 
   game.active = createPiece('T');
@@ -368,9 +369,73 @@ test('lock informa líneas y levelup se emite al subir de nivel', () => {
 
   assert.equal(events[0][0], 'lock');
   assert.equal(events[0][1].cleared, 1);
+  assert.equal(events[0][1].combo, 1);
   assert.equal(events[1][0], 'lines');
-  assert.deepEqual(events[2], ['levelup', { level: 2 }]);
-  assert.equal(game.level, 2);
+  assert.equal(events[2][0], 'linesCleared');
+  assert.equal(events[2][1].count, 1);
+  assert.equal(events[2][1].combo, 1);
+  assert.equal(events[2][1].totalLines, 10);
+  assert.equal(events.length, 3);
+  assert.equal(game.level, 1);
+  assert.equal(game.combo, 1);
+});
+
+test('el combo sube con limpiezas consecutivas y se reinicia sin limpiar', () => {
+  const game = newGame();
+  const combos = [];
+  game.on('linesCleared', (payload) => combos.push(payload.combo));
+
+  function lockSingleClear() {
+    for (let x = 0; x < 10; x += 1) game.board.grid[19][x] = 'I';
+    for (const x of [3, 4, 5]) game.board.grid[19][x] = null;
+    game.active = createPiece('T');
+    game.active.x = 3;
+    game.active.y = 18;
+    game.lockPiece();
+  }
+
+  lockSingleClear();
+  assert.equal(game.combo, 1);
+  lockSingleClear();
+  assert.equal(game.combo, 2);
+
+  game.active = createPiece('O');
+  game.active.x = 0;
+  game.active.y = 0;
+  game.lockPiece();
+  assert.equal(game.combo, 0);
+
+  lockSingleClear();
+  assert.deepEqual(combos, [1, 2, 1]);
+});
+
+test('update emite tick mientras la partida está en juego', () => {
+  const game = newGame();
+  const ticks = [];
+  game.on('tick', (payload) => ticks.push(payload));
+
+  game.update(16);
+  assert.equal(ticks.length, 1);
+  assert.equal(ticks[0].dt, 16);
+  assert.equal(ticks[0].elapsed, 16);
+  assert.equal(ticks[0].level, 1);
+
+  game.endGame();
+  game.update(16);
+  assert.equal(ticks.length, 1);
+});
+
+test('setLevel emite levelup una sola vez por cambio', () => {
+  const game = newGame();
+  const levels = [];
+  game.on('levelup', (payload) => levels.push(payload));
+
+  assert.equal(game.setLevel(3), true);
+  assert.equal(game.level, 3);
+  assert.deepEqual(levels, [{ level: 3 }]);
+
+  assert.equal(game.setLevel(3), false);
+  assert.equal(levels.length, 1);
 });
 
 

@@ -20,6 +20,7 @@
         <section class="playfield" aria-label="Tablero de juego">
           <canvas id="board" width="300" height="600" aria-label="Tablero de Tetris de 10 por 20"></canvas>
           <canvas id="effects" width="300" height="600" aria-hidden="true"></canvas>
+          <p class="mission-toast" id="mission-toast" role="status" aria-live="polite" hidden>Misión cumplida</p>
           <div class="overlay" id="overlay" role="alert" hidden>
             <p class="overlay__title">Game Over</p>
             <p class="overlay__score">Puntuación <strong id="final-score">0</strong></p>
@@ -44,6 +45,19 @@
             <dd class="stat__value" data-lines>0</dd>
           </div>
         </dl>
+
+        <section class="card mission-card" id="mission-card" aria-label="Misión actual">
+          <div class="mission-card__head">
+            <h2 class="card__title">Misión</h2>
+            <span class="mission-card__level" data-mission-level>Nivel 1</span>
+          </div>
+          <p class="mission-card__text" data-mission-text>Limpia 5 líneas</p>
+          <div class="mission-card__bar" id="mission-bar" data-mission-bar role="progressbar"
+               aria-label="Progreso de la misión" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0">
+            <span class="mission-card__fill" data-mission-fill></span>
+          </div>
+          <p class="mission-card__count" data-mission-count>0/5</p>
+        </section>
 
         <div class="previews">
           <section class="card" id="next-card" aria-label="Siguiente pieza">

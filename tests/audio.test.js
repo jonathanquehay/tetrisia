@@ -264,6 +264,20 @@ test('no se crea contexto ni suena nada antes de unlock', () => {
   assert.equal(audio.play('move'), true);
 });
 
+test('la misión completada tiene su propio cue y respeta el mute', () => {
+  const { audio, ctx } = setup();
+
+  assert.equal(audio.play('mission'), false);
+  audio.unlock();
+
+  const before = ctx.stats.oscillators.length;
+  assert.equal(audio.play('mission'), true);
+  assert.ok(ctx.stats.oscillators.length > before);
+
+  audio.setMuted(true);
+  assert.equal(audio.play('mission'), false);
+});
+
 test('unlock es idempotente y reanuda un contexto suspendido', async () => {
   const { audio, ctx } = setup({ contextState: 'suspended' });
 

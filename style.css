@@ -216,6 +216,40 @@ h1 {
   outline-offset: 2px;
 }
 
+.mission-toast {
+  position: absolute;
+  left: 50%;
+  top: 32%;
+  z-index: 3;
+  margin: 0;
+  padding: 10px 16px;
+  border: 1px solid rgba(103, 232, 249, 0.45);
+  border-radius: 12px;
+  background: rgba(5, 7, 13, 0.74);
+  box-shadow: 0 0 40px -12px rgba(103, 232, 249, 0.55);
+  color: #e0f2fe;
+  font-size: 0.92rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-align: center;
+  text-transform: uppercase;
+  text-shadow: 0 0 18px rgba(103, 232, 249, 0.55);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.92);
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+
+.mission-toast.is-visible {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.mission-toast[hidden] {
+  display: none;
+}
+
 .panel {
   grid-area: panel;
   display: grid;
@@ -295,6 +329,62 @@ h1 {
 
 .card.is-locked {
   opacity: 0.42;
+}
+
+.mission-card {
+  padding: 10px 12px;
+}
+
+.mission-card__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mission-card__head .card__title {
+  margin: 0;
+}
+
+.mission-card__level {
+  font-size: 0.56rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.mission-card__text {
+  margin: 6px 0 0;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.mission-card__bar {
+  height: 6px;
+  margin: 8px 0 6px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.18);
+  overflow: hidden;
+}
+
+.mission-card__fill {
+  display: block;
+  width: 0%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #22d3ee, #a78bfa);
+  transition: width 180ms ease;
+}
+
+.mission-card__count {
+  margin: 0;
+  font-size: 0.66rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+  color: var(--muted);
 }
 
 .sound-toggle {
@@ -568,6 +658,31 @@ kbd {
     width: 100%;
   }
 
+  .mission-card {
+    flex: 1 1 100%;
+    padding: 6px 8px;
+    border-radius: 10px;
+  }
+
+  .mission-card__text {
+    margin-top: 4px;
+    font-size: 0.68rem;
+    line-height: 1.25;
+  }
+
+  .mission-card__bar {
+    height: 5px;
+    margin: 5px 0 3px;
+  }
+
+  .mission-card__count {
+    font-size: 0.6rem;
+  }
+
+  .mission-card__level {
+    font-size: 0.5rem;
+  }
+
   .stats {
     flex: 1 1 150px;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -805,6 +920,31 @@ kbd {
     gap: 6px;
   }
 
+  .mission-card {
+    flex: 1 1 100%;
+    padding: 6px 8px;
+    border-radius: 10px;
+  }
+
+  .mission-card__text {
+    margin-top: 4px;
+    font-size: 0.68rem;
+    line-height: 1.25;
+  }
+
+  .mission-card__bar {
+    height: 5px;
+    margin: 5px 0 3px;
+  }
+
+  .mission-card__count {
+    font-size: 0.6rem;
+  }
+
+  .mission-card__level {
+    font-size: 0.5rem;
+  }
+
   .stats {
     flex: 1 1 100%;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -874,6 +1014,11 @@ kbd {
 @media (prefers-reduced-motion: reduce) {
   .overlay {
     animation: none;
+  }
+
+  .mission-card__fill,
+  .mission-toast {
+    transition: none;
   }
 
   .touch-btn {

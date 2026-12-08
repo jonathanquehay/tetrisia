@@ -4,6 +4,8 @@ const FALLBACK_COLOR = '#94a3b8';
 const DEFAULT_MAX_PARTICLES = 420;
 const MAX_FLASHES = 8;
 const MAX_TRAILS = 6;
+const MAX_TEXTS = 8;
+const TEXT_LIFE = 800;
 const MAX_DELTA_MS = 50;
 const SPRITE_SIZE = 32;
 const FADE_IN = 0.08;
@@ -13,6 +15,7 @@ const SPAWN_BUDGET = {
   lock: 32,
   lines: 120,
   harddrop: 12,
+  mission: 90,
 };
 
 function clamp(value, min, max) {
@@ -112,6 +115,29 @@ function createTrail() {
   };
 }
 
+function createText() {
+  return {
+    active: false,
+    text: '',
+    x: 0,
+    startY: 0,
+    life: 0,
+    maxLife: 1,
+    color: '#ffffff',
+    size: 30,
+    scale: 1,
+    rise: 60,
+    glow: false,
+  };
+}
+
+const LINE_TEXT_STYLES = {
+  1: { label: 'x1', color: '#f8fafc', size: 28, scale: 1, glow: false },
+  2: { label: 'x2', color: '#fbbf24', size: 32, scale: 1.08, glow: false },
+  3: { label: 'x3', color: '#fb923c', size: 36, scale: 1.16, glow: true },
+  4: { label: 'x4 TETRIS!', color: '#ef4444', size: 40, scale: 1.24, glow: true },
+};
+
 export function createEffects(canvas, {
   width = 300,
   height = 600,
@@ -133,6 +159,7 @@ export function createEffects(canvas, {
   const freeStack = new Int32Array(safeMax);
   const flashes = Array.from({ length: MAX_FLASHES }, createFlash);
   const trails = Array.from({ length: MAX_TRAILS }, createTrail);
+  const texts = Array.from({ length: MAX_TEXTS }, createText);
   const ghost = { active: false, color: FALLBACK_COLOR, cells: [] };
   const shake = { amplitude: 0, duration: 0, time: 0 };
   const spriteCache = new Map();
@@ -141,6 +168,7 @@ export function createEffects(canvas, {
   let recycleCursor = 0;
   let flashCursor = 0;
   let trailCursor = 0;
+  let textCursor = 0;
   let spawnBudget = 0;
   let elapsed = 0;
   let lastTransform = '';
@@ -418,6 +446,100 @@ export function createEffects(canvas, {
     }
   }
 
+  function findFreeTextY(y) {
+    let candidate = y;
+    for (let guard = 0; guard < 5; guard += 1) {
+      let clash = false;
+      for (const text of texts) {
+        if (text.active && Math.abs(text.startY - candidate) < 24) {
+          clash = true;
+          break;
+        }
+      }
+      if (!clash) break;
+      candidate -= 32;
+    }
+    return clamp(candidate, cellSize, height - cellSize);
+  }
+
+  function spawnText({ text, y, color, size, scale, glow = false, rise = 60 }) {
+    const entry = texts[textCursor];
+    textCursor = (textCursor + 1) % texts.length;
+    entry.active = true;
+    entry.text = text;
+    entry.x = width / 2;
+    entry.startY = y;
+    entry.life = TEXT_LIFE;
+    entry.maxLife = TEXT_LIFE;
+    entry.color = color;
+    entry.size = size;
+    entry.scale = scale;
+    entry.rise = rise;
+    entry.glow = glow;
+    return entry;
+  }
+
+  function floatingLines({ rows: clearedRows, count, combo }) {
+    const lineCount = clamp(Math.floor(Number(count) || 0), 0, 4);
+    if (lineCount <= 0) return;
+
+    const rowList = Array.isArray(clearedRows)
+      ? clearedRows.filter((row) => Number.isFinite(row))
+      : [];
+    const centerRow = rowList.length > 0
+      ? rowList.reduce((total, row) => total + row, 0) / rowList.length
+      : rows / 2;
+    const style = LINE_TEXT_STYLES[lineCount] ?? LINE_TEXT_STYLES[1];
+    const mainY = findFreeTextY((centerRow + 0.5) * cellSize);
+
+    spawnText({
+      text: style.label,
+      y: mainY,
+      color: style.color,
+      size: style.size,
+      scale: style.scale,
+      glow: style.glow,
+    });
+
+    const comboCount = Math.max(0, Math.floor(Number(combo) || 0));
+    if (comboCount >= 2) {
+      spawnText({
+        text: `COMBO x${comboCount}`,
+        y: findFreeTextY(mainY - 34),
+        color: '#67e8f9',
+        size: 22,
+        scale: 1.02,
+        glow: true,
+        rise: 46,
+      });
+    }
+  }
+
+  function missionBurst() {
+    if (reduced) return;
+    const palette = ['#67e8f9', '#a78bfa', '#fbbf24', '#f8fafc'];
+    const originX = width / 2;
+    const originY = height * 0.45;
+
+    for (let i = 0; i < 52; i += 1) {
+      const angle = randomBetween(-Math.PI * 0.92, -Math.PI * 0.08);
+      const speed = randomBetween(120, 380);
+      spawnParticle({
+        x: originX + randomBetween(-width * 0.22, width * 0.22),
+        y: originY + randomBetween(-18, 18),
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        gravity: 520,
+        drag: 0.4,
+        life: randomBetween(520, 1000),
+        size: randomBetween(2.5, 6),
+        opacity: 0.95,
+        color: palette[i % palette.length],
+        kind: Math.random() < 0.55 ? 'spark' : 'dust',
+      });
+    }
+  }
+
   function hardDropTrail({ type, cells, distance }) {
     if (reduced || !Array.isArray(cells) || cells.length === 0) return;
     if (!Number.isFinite(distance) || distance <= 0) return;
@@ -516,6 +638,14 @@ export function createEffects(canvas, {
     }
   }
 
+  function updateTexts(dt) {
+    for (const text of texts) {
+      if (!text.active) continue;
+      text.life -= dt;
+      if (text.life <= 0) text.active = false;
+    }
+  }
+
   function updateShake(dt) {
     if (!container || shake.amplitude <= 0) return;
     shake.time += dt;
@@ -540,6 +670,7 @@ export function createEffects(canvas, {
     updateShake(delta);
     updateFlashes(delta);
     updateTrails(delta);
+    updateTexts(delta);
     updateParticles(delta);
   }
 
@@ -628,6 +759,37 @@ export function createEffects(canvas, {
     }
   }
 
+  function drawTexts() {
+    // En tests y entornos sin canvas de texto completo, no hay nada que pintar.
+    if (typeof ctx.fillText !== 'function') return;
+
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const text of texts) {
+      if (!text.active) continue;
+      const remaining = clamp(text.life / text.maxLife, 0, 1);
+      const progress = 1 - remaining;
+      const fadeIn = Math.min(1, progress / 0.12);
+      const fadeOut = progress > 0.55 ? Math.max(0, (1 - progress) / 0.45) : 1;
+      const alpha = Math.min(fadeIn, fadeOut);
+      if (alpha <= 0.01) continue;
+
+      const eased = reduced ? 0 : 1 - Math.pow(1 - progress, 3);
+      const y = text.startY - text.rise * eased;
+      const grow = reduced ? 1 : 0.86 + 0.24 * Math.min(1, progress / 0.4);
+      const size = Math.max(1, Math.round(text.size * text.scale * grow));
+
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = text.color;
+      ctx.font = `800 ${size}px "Segoe UI", system-ui, sans-serif`;
+      ctx.shadowColor = text.glow ? text.color : 'rgba(5, 7, 13, 0.85)';
+      ctx.shadowBlur = text.glow ? 20 : 8;
+      ctx.fillText(text.text, text.x, y);
+    }
+    ctx.restore();
+  }
+
   function drawParticlePass(kind) {
     ctx.save();
     ctx.globalCompositeOperation = kind === 'spark' ? 'lighter' : 'source-over';
@@ -692,12 +854,14 @@ export function createEffects(canvas, {
     drawTrails();
     drawFlashes();
     drawParticles();
+    drawTexts();
   }
 
   function clearTransient() {
     for (const particle of particles) releaseParticle(particle);
     for (const flash of flashes) flash.active = false;
     for (const trail of trails) trail.active = false;
+    for (const text of texts) text.active = false;
   }
 
   function reset() {
@@ -710,6 +874,7 @@ export function createEffects(canvas, {
     recycleCursor = 0;
     flashCursor = 0;
     trailCursor = 0;
+    textCursor = 0;
     resetFreeList();
   }
 
@@ -721,6 +886,12 @@ export function createEffects(canvas, {
         break;
       case 'lines':
         dissolveLines(payload ?? {});
+        break;
+      case 'linesCleared':
+        floatingLines(payload ?? {});
+        break;
+      case 'mission':
+        missionBurst();
         break;
       case 'harddrop':
         hardDropTrail(payload ?? {});
@@ -739,6 +910,14 @@ export function createEffects(canvas, {
     let count = 0;
     for (const particle of particles) {
       if (particle.active) count += 1;
+    }
+    return count;
+  }
+
+  function getFloatingTextCount() {
+    let count = 0;
+    for (const text of texts) {
+      if (text.active) count += 1;
     }
     return count;
   }
@@ -762,6 +941,8 @@ export function createEffects(canvas, {
       dpr: ratio,
       maxParticles: particles.length,
       activeParticles: getParticleCount(),
+      maxTexts: texts.length,
+      activeTexts: getFloatingTextCount(),
       sprites: spriteCache.size,
       width,
       height,
@@ -779,6 +960,7 @@ export function createEffects(canvas, {
     draw,
     reset,
     getParticleCount,
+    getFloatingTextCount,
     getQuality,
     destroy() {
       if (!motionQuery) return;
