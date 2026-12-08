@@ -676,6 +676,8 @@ kbd {
   .board-area {
     width: 100%;
     height: 100%;
+    min-height: 0;
+    overflow: hidden;
   }
 
   .playfield {
@@ -684,15 +686,18 @@ kbd {
     aspect-ratio: 1 / 2;
   }
 
-  /* HUD en una sola fila: puntos, nivel, líneas, misión, siguiente y sonido. */
+  /* HUD en una sola fila: puntos, nivel, líneas, misión, siguiente y sonido.
+     Se mantiene por encima del tablero (z-index) para que nunca lo tape. */
   .panel {
+    position: relative;
+    z-index: 3;
     display: flex;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     align-items: stretch;
+    align-content: start;
     gap: 4px;
     width: 100%;
-    height: 44px;
-    min-height: 44px;
+    min-height: 48px;
   }
 
   .stats {
@@ -728,19 +733,19 @@ kbd {
   }
 
   .stat__label {
-    font-size: 0.56rem;
+    font-size: 0.6rem;
     line-height: 1;
     letter-spacing: 0.04em;
   }
 
   .stat__value {
     margin: 2px 0 0;
-    font-size: 0.86rem;
+    font-size: 1rem;
     line-height: 1.05;
   }
 
   .mission-card {
-    flex: 1 1 auto;
+    flex: 1 1 130px;
     order: 0;
     min-width: 0;
     display: grid;
@@ -875,9 +880,9 @@ kbd {
     overscroll-behavior: none;
   }
 
+  /* Los gestos del tablero ya rotan y bajan la pieza: el pad no hace falta. */
   .touch-controls {
-    display: grid;
-    gap: 6px;
+    display: none;
   }
 
   .touch-row {
