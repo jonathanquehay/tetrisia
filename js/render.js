@@ -1,4 +1,4 @@
-import { COLORS, SHAPES, getCells } from './pieces.js?v=016';
+import { COLORS, SHAPES, getCells } from './pieces.js?v=017';
 
 const BACKGROUND_TOP = '#131b28';
 const BACKGROUND_BOTTOM = '#0b1119';
@@ -188,15 +188,24 @@ export function createBoardRenderer(canvas, { cellSize = 30, columns = 10, rows 
     const pulse = options && options.reducedMotion ? 0 : Math.max(0, Math.min(1, Number(options.pulse) || 0));
     // Filas que se dibuja la pieza activa por encima de su posición real (0–1).
     const offsetY = Math.max(0, Math.min(1, Number(options.offsetY) || 0));
+    // Colapso al limpiar: la cuadrícula ya está limpia, así que cada fila se
+    // dibuja por encima de su posición final mientras la pila cae a su sitio.
+    const collapse = options ? options.collapse : null;
+    const hasCollapse = collapse && typeof collapse.shiftFor === 'function';
+
     ctx.clearRect(0, 0, width, height);
     drawBackground(pulse);
 
     for (let y = 0; y < rows; y += 1) {
       const row = game.board.grid[y];
+      const shift = hasCollapse
+        ? Math.max(0, Math.min(rows, Number(collapse.shiftFor(y)) || 0))
+        : 0;
+      const drawY = (y - shift) * cellSize;
       for (let x = 0; x < columns; x += 1) {
         const type = row[x];
         if (type) {
-          drawCell(ctx, x * cellSize, y * cellSize, cellSize, COLORS[type] ?? FALLBACK_COLOR);
+          drawCell(ctx, x * cellSize, drawY, cellSize, COLORS[type] ?? FALLBACK_COLOR);
         }
       }
     }
