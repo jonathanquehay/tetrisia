@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { ARR_MS, DAS_MS } from '../js/input.js';
 import {
   SWIPE_STEP_PX,
-  VERTICAL_SWIPE_PX,
+  VERTICAL_STEP_PX,
+  FLICK_MIN_DY,
   createTouchControls,
 } from '../js/touch.js';
 
@@ -58,6 +59,7 @@ function makePointerEvent(type, {
   clientX = 0,
   clientY = 0,
   cancelable = true,
+  timeStamp,
 } = {}) {
   const event = new Event(type, { cancelable });
   Object.defineProperties(event, {
@@ -66,6 +68,9 @@ function makePointerEvent(type, {
     clientX: { value: clientX },
     clientY: { value: clientY },
   });
+  if (timeStamp !== undefined) {
+    Object.defineProperty(event, 'timeStamp', { value: timeStamp });
+  }
   return event;
 }
 
@@ -191,18 +196,56 @@ test('deslizar en horizontal mueve una celda por paso', () => {
   ]);
 });
 
-test('deslizar hacia abajo hace caída rápida y anula el resto del gesto', () => {
+test('deslizar hacia abajo lento baja la pieza paso a paso sin caída rápida', () => {
   const { game, board } = setup();
 
-  board.dispatchEvent(makePointerEvent('pointerdown', { clientX: 100, clientY: 100 }));
+  board.dispatchEvent(makePointerEvent('pointerdown', { clientX: 100, clientY: 100, timeStamp: 1000 }));
+  board.dispatchEvent(makePointerEvent('pointermove', {
+    clientX: 101,
+    clientY: 100 + VERTICAL_STEP_PX,
+    timeStamp: 1400,
+  }));
+  board.dispatchEvent(makePointerEvent('pointermove', {
+    clientX: 101,
+    clientY: 100 + VERTICAL_STEP_PX * 3,
+    timeStamp: 1800,
+  }));
+  board.dispatchEvent(makePointerEvent('pointerup', { clientX: 101, clientY: 400, timeStamp: 2000 }));
+
+  assert.deepEqual(game.calls, [
+    ['softDropStep'],
+    ['softDropStep'],
+    ['softDropStep'],
+  ]);
+});
+
+test('un flick rápido hacia abajo hace caída rápida y anula el resto del gesto', () => {
+  const { game, board } = setup();
+
+  board.dispatchEvent(makePointerEvent('pointerdown', { clientX: 100, clientY: 100, timeStamp: 1000 }));
   board.dispatchEvent(makePointerEvent('pointermove', {
     clientX: 104,
-    clientY: 100 + VERTICAL_SWIPE_PX + 1,
+    clientY: 100 + FLICK_MIN_DY + 10,
+    timeStamp: 1060,
   }));
-  board.dispatchEvent(makePointerEvent('pointermove', { clientX: 200, clientY: 300 }));
-  board.dispatchEvent(makePointerEvent('pointerup', { clientX: 200, clientY: 300 }));
+  board.dispatchEvent(makePointerEvent('pointermove', { clientX: 200, clientY: 300, timeStamp: 1200 }));
+  board.dispatchEvent(makePointerEvent('pointerup', { clientX: 200, clientY: 300, timeStamp: 1300 }));
 
   assert.deepEqual(game.calls, [['hardDrop']]);
+});
+
+test('un desliz hacia abajo largo pero lento no hace caída rápida', () => {
+  const { game, board } = setup();
+
+  board.dispatchEvent(makePointerEvent('pointerdown', { clientX: 100, clientY: 100, timeStamp: 1000 }));
+  board.dispatchEvent(makePointerEvent('pointermove', {
+    clientX: 100,
+    clientY: 100 + FLICK_MIN_DY + 40,
+    timeStamp: 1800,
+  }));
+
+  assert.equal(game.calls.includes('hardDrop'), false);
+  assert.equal(game.calls.filter(([name]) => name === 'softDropStep').length, 4);
 });
 
 test('con la partida terminada los controles táctiles no actúan', () => {

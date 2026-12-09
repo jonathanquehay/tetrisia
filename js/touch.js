@@ -1,8 +1,10 @@
-import { ARR_MS, DAS_MS } from './input.js?v=011';
+import { ARR_MS, DAS_MS } from './input.js?v=012';
 
 export const TAP_SLOP_PX = 10;
 export const SWIPE_STEP_PX = 24;
-export const VERTICAL_SWIPE_PX = 48;
+export const VERTICAL_STEP_PX = 26;
+export const FLICK_MIN_DY = 80;
+export const FLICK_MIN_SPEED = 1.1;
 const MAX_REPEAT_PER_FRAME = 12;
 
 function releaseCapture(element, pointerId) {
@@ -44,7 +46,9 @@ export function createTouchControls(game, {
     pointerId: null,
     startX: 0,
     startY: 0,
+    startedAt: 0,
     appliedSteps: 0,
+    verticalSteps: 0,
     moved: false,
     hardDropped: false,
   };
@@ -197,6 +201,7 @@ export function createTouchControls(game, {
   function resetGesture() {
     gesture.pointerId = null;
     gesture.appliedSteps = 0;
+    gesture.verticalSteps = 0;
     gesture.moved = false;
     gesture.hardDropped = false;
   }
@@ -209,7 +214,9 @@ export function createTouchControls(game, {
     gesture.pointerId = event.pointerId;
     gesture.startX = event.clientX ?? 0;
     gesture.startY = event.clientY ?? 0;
+    gesture.startedAt = event.timeStamp ?? 0;
     gesture.appliedSteps = 0;
+    gesture.verticalSteps = 0;
     gesture.moved = false;
     gesture.hardDropped = false;
     try {
@@ -227,12 +234,32 @@ export function createTouchControls(game, {
     const y = event.clientY ?? 0;
     const dx = x - gesture.startX;
     const dy = y - gesture.startY;
+    const now = event.timeStamp ?? gesture.startedAt;
 
-    if (dy > VERTICAL_SWIPE_PX && dy > Math.abs(dx)) {
-      gesture.hardDropped = true;
-      gesture.moved = true;
-      game.hardDrop();
-      return;
+    // Flick rápido hacia abajo = caída rápida. Un arrastre lento nunca llega
+    // a la velocidad mínima y solo baja la pieza paso a paso.
+    if (dy > 0 && dy >= FLICK_MIN_DY && dy > Math.abs(dx)) {
+      const elapsed = now - gesture.startedAt;
+      const speed = elapsed > 0 ? dy / elapsed : Infinity;
+      if (speed >= FLICK_MIN_SPEED) {
+        gesture.hardDropped = true;
+        gesture.moved = true;
+        game.hardDrop();
+        return;
+      }
+    }
+
+    // Descenso controlado: una celda por cada tramo recorrido hacia abajo.
+    const verticalSteps = Math.trunc(dy / VERTICAL_STEP_PX);
+    if (verticalSteps > gesture.verticalSteps) {
+      let delta = verticalSteps - gesture.verticalSteps;
+      let guard = 0;
+      while (delta > 0 && guard < MAX_REPEAT_PER_FRAME) {
+        if (typeof game.softDropStep === 'function') game.softDropStep();
+        delta -= 1;
+        guard += 1;
+      }
+      gesture.verticalSteps = verticalSteps;
     }
 
     const steps = Math.trunc(dx / SWIPE_STEP_PX);

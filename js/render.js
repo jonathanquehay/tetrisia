@@ -1,4 +1,4 @@
-import { COLORS, SHAPES, getCells } from './pieces.js?v=011';
+import { COLORS, SHAPES, getCells } from './pieces.js?v=012';
 
 const BACKGROUND_TOP = '#131b28';
 const BACKGROUND_BOTTOM = '#0b1119';

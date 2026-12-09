@@ -12,11 +12,11 @@
 
 1.2. En móvil manda el tablero. El HUD y el pad nunca lo tapan, nunca se solapan entre sí y nunca obligan a hacer scroll para jugar.
 
-1.3. El pad de botones es el control táctil principal. Un Tetris necesita repetición fiable, pulsaciones simultáneas y precisión; los gestos chocan con el scroll, el zoom y la selección de texto, y son peores con lector de pantalla. El pad se limita a las cuatro acciones imprescindibles —izquierda, derecha, rotar y bajar— para dejar el máximo espacio al tablero. Sobre el tablero se aceptan además tres gestos: toque para rotar, desliz horizontal para mover por pasos y desliz vertical hacia abajo para hard drop.
+1.3. En táctil el tablero y sus gestos son el control principal: toque para rotar, desliz horizontal para mover por pasos, desliz vertical lento para bajar la pieza celda a celda y flick rápido hacia abajo para el hard drop. El pad de botones queda en el DOM y en `touch.js` pero se oculta en dispositivos táctiles, para dar todo el espacio al tablero.
 
 1.4. Objetivo táctil mínimo 44 × 44 px; los cuatro botones ocupan una sola fila de 56 px de alto, con 90 px de ancho en 390 px y 72,5 px en 320 px. Separación entre botones: 6 px.
 
-1.5. Cobertura táctil: mover, soft drop y rotación horaria tienen botón propio; el hard drop se apoya en el gesto de deslizar hacia abajo y también sigue en el teclado. Hold y rotación antihoraria quedan fuera del pad móvil para no robar altura; siguen disponibles en teclado. Es una renuncia consciente a la paridad total en favor del tablero.
+1.5. Cobertura táctil: mover, bajar y rotar se hacen con gestos sobre el tablero; el hard drop requiere un flick rápido y también sigue en el teclado. Hold y rotación antihoraria no tienen gesto; siguen disponibles en teclado. Es una renuncia consciente a la paridad total en favor del tablero.
 
 1.6. El teclado sigue siendo de primera clase. Un dispositivo híbrido puede usar teclado y pad; el layout no se rompe y ninguna tecla existente cambia de significado.
 
@@ -28,9 +28,9 @@
 
 ## 2. Decisiones de diseño
 
-2.1. **Pad de botones, con gestos de apoyo.** El pad es el control principal porque un swipe horizontal no distingue bien un movimiento de dos columnas, el swipe vertical compite con el scroll y el soft drop mantenido es difícil de expresar con gestos. El pad es visible, accesible y testeable. Los gestos del tablero (toque, desliz horizontal y desliz hacia abajo) se añaden como atajo, nunca como única vía.
+2.1. **Gestos sobre el tablero, con el pad como respaldo.** En táctil el pad se oculta y los gestos (toque, desliz horizontal, desliz vertical lento y flick) son la vía principal. El pad sigue implementado en `touch.js` por si se quiere volver a mostrar en otro contexto; sus botones llaman a los mismos métodos del `Game`. Se prefirió esto para no robar altura al tablero.
 
-2.2. **Cuatro botones.** Izquierda, derecha, rotar horario y soft drop, en una sola fila. La rotación antihoraria, el hold y el hard drop por botón desaparecen del pad móvil: el hard drop conserva el gesto de desliz hacia abajo y todo sigue disponible en teclado. Menos botones significa una fila menos y un tablero más alto.
+2.2. **Cuatro botones en el pad (oculto en táctil).** Izquierda, derecha, rotar horario y soft drop, en una sola fila, por si se vuelve a mostrar. La rotación antihoraria, el hold y el hard drop por botón no están: el hard drop se hace con flick y todo sigue disponible en teclado.
 
 2.3. **Una fila de cuatro.** Orden de izquierda a derecha: Izquierda, Derecha, Rotar y Bajar. Cada botón mide al menos 56 px de alto y el ancho se reparte a partes iguales (90 px en 390, 72,5 px en 320). Rotar lleva el acento suave por ser la acción más usada.
 
@@ -286,7 +286,7 @@ En un iPad de 1024 px de alto mide 450 × 900; en uno de 768 px se reduce para q
 
 4.9.3. Desliz horizontal: cada 24 px desplazados se llama `move(-1)` o `move(1)` según la dirección acumulada; el resto se acumula para el siguiente paso y `pointercancel` lo descarta.
 
-4.9.4. Desliz vertical hacia abajo con `|dy| > 48 px` ejecuta `hardDrop()`. Un desliz hacia arriba no hace nada.
+4.9.4. Desliz vertical hacia abajo: cada 26 px desplazados se llama `softDropStep()` (descenso controlado, una celda por paso, acumulando el resto). Si el desliz supera 80 px hacia abajo, domina sobre el horizontal y la velocidad media es ≥ 1,1 px/ms, se ejecuta `hardDrop()` una sola vez y se anula el resto del gesto. Un desliz hacia arriba no hace nada.
 
 4.9.5. Los gestos solo se interceptan mientras `game.status === 'playing'`; en game over el toque pasa al overlay para pulsar `Reiniciar`.
 
@@ -406,7 +406,7 @@ Nuevo `tests/touch.test.js` con un `Game` falso y botones falsos que registren e
 - game over deshabilita el pad;
 - gesto de toque sobre el tablero rota una vez;
 - desliz horizontal mueve una celda por cada 24 px y acumula el resto;
-- desliz hacia abajo más de 48 px hace hard drop y hacia arriba no hace nada;
+- desliz hacia abajo lento baja una celda por cada 26 px; un flick rápido (>80 px a ≥1,1 px/ms) hace hard drop y hacia arriba no hace nada;
 - en game over los gestos no se interceptan (el overlay recibe el toque);
 - `destroy()` elimina listeners y libera el estado.
 
