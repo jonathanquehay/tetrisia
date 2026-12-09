@@ -157,13 +157,21 @@ h1 {
   position: relative;
   width: 300px;
   height: 600px;
-  will-change: transform;
   touch-action: none;
   overscroll-behavior: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* Capa visual que recibe la sacudida: el .playfield (superficie de entrada y
+   hit-testing) nunca se transforma. */
+.board-render-layer {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  will-change: transform;
 }
 
 #board {

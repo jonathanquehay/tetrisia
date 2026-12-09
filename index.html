@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="dark">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22 fill=%22%23e94560%22>T</text></svg>">
   <title>Tetris</title>
-  <link rel="stylesheet" href="style.css?v=015">
+  <link rel="stylesheet" href="style.css?v=016">
 </head>
 <body>
   <main class="app">
@@ -18,8 +18,10 @@
     <div class="layout">
       <section class="board-area">
         <section class="playfield" aria-label="Tablero de juego">
-          <canvas id="board" width="300" height="600" aria-label="Tablero de Tetris de 10 por 20"></canvas>
-          <canvas id="effects" width="300" height="600" aria-hidden="true"></canvas>
+          <div class="board-render-layer">
+            <canvas id="board" width="300" height="600" aria-label="Tablero de Tetris de 10 por 20"></canvas>
+            <canvas id="effects" width="300" height="600" aria-hidden="true"></canvas>
+          </div>
           <p class="mission-toast" id="mission-toast" role="status" aria-live="polite" hidden>Misión cumplida</p>
           <div class="overlay" id="overlay" role="alert" hidden>
             <p class="overlay__title">Game Over</p>
@@ -150,6 +152,6 @@
   </main>
 
   <noscript>Este juego necesita JavaScript para funcionar.</noscript>
-  <script type="module" src="js/main.js?v=018"></script>
+  <script type="module" src="js/main.js?v=019"></script>
 </body>
 </html>

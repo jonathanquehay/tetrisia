@@ -1,15 +1,15 @@
-import { Game } from './game.js?v=018';
-import { createEffects } from './effects.js?v=018';
-import { createInput } from './input.js?v=018';
-import { createAudio } from './audio.js?v=018';
-import { createTouchControls } from './touch.js?v=018';
-import { createBoardRenderer, createPreviewRenderer } from './render.js?v=018';
-import { createMissionTracker } from './missions.js?v=018';
-import { createViewportLock } from './viewport-lock.js?v=018';
-import { createPulse } from './pulse.js?v=018';
-import { createFallMotion } from './fall-motion.js?v=018';
-import { createLineCollapse } from './line-collapse.js?v=018';
-import { createLockSettle } from './lock-settle.js?v=018';
+import { Game } from './game.js?v=019';
+import { createEffects } from './effects.js?v=019';
+import { createInput } from './input.js?v=019';
+import { createAudio } from './audio.js?v=019';
+import { createTouchControls } from './touch.js?v=019';
+import { createBoardRenderer, createPreviewRenderer } from './render.js?v=019';
+import { createMissionTracker } from './missions.js?v=019';
+import { createViewportLock } from './viewport-lock.js?v=019';
+import { createPulse } from './pulse.js?v=019';
+import { createFallMotion } from './fall-motion.js?v=019';
+import { createLineCollapse } from './line-collapse.js?v=019';
+import { createLockSettle } from './lock-settle.js?v=019';
 
 const game = new Game();
 
@@ -27,7 +27,7 @@ const effects = createEffects(document.getElementById('effects'), {
   columns: boardRenderer.columns,
   rows: boardRenderer.rows,
   cellSize: boardRenderer.cellSize,
-  container: playfield,
+  container: document.querySelector('.board-render-layer'),
 });
 
 // El tablero es el protagonista: puede crecer hasta 1,5 × el tamaño lógico de

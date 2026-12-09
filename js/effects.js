@@ -1,4 +1,5 @@
-import { COLORS, SHAPES } from './pieces.js?v=018';
+import { COLORS, SHAPES } from './pieces.js?v=019';
+import { createSpringShake } from './spring-shake.js?v=019';
 
 const FALLBACK_COLOR = '#8a97a8';
 const DEFAULT_MAX_PARTICLES = 420;
@@ -162,7 +163,6 @@ export function createEffects(canvas, {
   const trails = Array.from({ length: MAX_TRAILS }, createTrail);
   const texts = Array.from({ length: MAX_TEXTS }, createText);
   const ghost = { active: false, color: FALLBACK_COLOR, cells: [] };
-  const shake = { amplitude: 0, duration: 0, time: 0 };
   const spriteCache = new Map();
 
   let freeCount = 0;
@@ -185,7 +185,18 @@ export function createEffects(canvas, {
     && globalThis.matchMedia('(pointer: coarse)').matches;
   const shakeX = coarsePointer ? 1.8 : 1;
   const shakeY = coarsePointer ? 1.35 : 1;
-  const shakeDuration = coarsePointer ? 1.15 : 1;
+
+  // Resorte amortiguado: el desplazamiento nace de un impulso y no de una
+  // envolvente fija. El transform es exclusivo de este efecto.
+  const springShake = createSpringShake({
+    scaleX: shakeX,
+    scaleY: shakeY,
+    maxX: coarsePointer ? 28 : 22,
+    maxY: coarsePointer ? 22 : 16,
+  });
+  const IMPACT_WINDOW_MS = 40;
+  let lastImpactAt = -Infinity;
+  let lastImpactAmplitude = 0;
 
   function resetFreeList() {
     freeCount = particles.length;
@@ -337,21 +348,28 @@ export function createEffects(canvas, {
   }
 
   function stopShake() {
-    shake.amplitude = 0;
-    shake.duration = 0;
-    shake.time = 0;
+    springShake.stop();
+    lastImpactAt = -Infinity;
+    lastImpactAmplitude = 0;
     lastTransform = '';
     if (container && container.style) container.style.transform = '';
   }
 
-  function triggerShake(amplitude, duration) {
-    if (reduced || !container || amplitude <= 0 || duration <= 0) return;
-    const remaining = Math.max(0, shake.duration - shake.time);
-    const current = remaining > 0 ? shake.amplitude * (remaining / shake.duration) : 0;
-    if (amplitude < current) return;
-    shake.amplitude = amplitude;
-    shake.duration = duration * shakeDuration;
-    shake.time = 0;
+  function triggerShake(amplitude, { dirX = 0, dirY = 1 } = {}) {
+    if (reduced || !container) return;
+    const amp = Number(amplitude);
+    if (!Number.isFinite(amp) || amp <= 0) return;
+
+    // Misma jugada (hard drop + limpieza, Tetris + hard drop): gana el impacto
+    // más fuerte en vez de sumar dos sacudidas completas.
+    if (elapsed - lastImpactAt < IMPACT_WINDOW_MS) {
+      if (amp <= lastImpactAmplitude) return;
+      springShake.stop();
+    }
+
+    lastImpactAt = elapsed;
+    lastImpactAmplitude = amp;
+    springShake.impulse(amp, { dirX, dirY });
   }
 
   function lockBurst({ type, cells }) {
@@ -452,8 +470,9 @@ export function createEffects(canvas, {
 
     if (!reduced) {
       const amplitude = lineCount >= 4 ? 18 : 7 + (lineCount - 1) * 2;
-      const duration = lineCount >= 4 ? 480 : 220;
-      triggerShake(amplitude, duration);
+      // La sacudida de líneas conserva el carácter lateral dominante de antes,
+      // con una componente vertical corta.
+      triggerShake(amplitude, { dirX: 1, dirY: 0.25 });
     }
   }
 
@@ -580,7 +599,10 @@ export function createEffects(canvas, {
     }
 
     addTrail(xs, minY, maxY + distance, color);
-    triggerShake(Math.min(10, 3 + distance * 0.28), 180);
+    // El impulso sigue la columna media: la sacudida “empuja” donde cayó.
+    const meanX = xs.reduce((total, column) => total + column, 0) / xs.length;
+    const dirX = clamp((2 * (meanX + 0.5)) / columns - 1, -0.45, 0.45);
+    triggerShake(Math.min(10, 3 + distance * 0.28), { dirX, dirY: 1 });
 
     const streaks = Math.min(12, 4 + Math.floor(distance / 4));
     for (let i = 0; i < streaks; i += 1) {
@@ -671,19 +693,16 @@ export function createEffects(canvas, {
   }
 
   function updateShake(dt) {
-    if (!container || shake.amplitude <= 0) return;
-    shake.time += dt;
-    if (shake.time >= shake.duration) {
-      stopShake();
+    if (!container) return;
+    const delta = Number.isFinite(dt) && dt > 0 ? Math.min(dt, MAX_DELTA_MS) : 0;
+    springShake.update(delta);
+    if (!springShake.isActive()) {
+      if (lastTransform !== '') stopShake();
       return;
     }
-    const decay = 1 - shake.time / shake.duration;
-    // Oscilación de ~9 Hz con caída suave (decay^1.5): los picos caen en
-    // fotogramas consecutivos, así que el golpe se ve aunque el móvil vaya a 60 Hz.
-    const amplitude = shake.amplitude * Math.pow(decay, 1.5);
-    const phase = shake.time * 0.057;
-    const x = Math.round(Math.sin(phase) * amplitude * shakeX * 4) / 4;
-    const y = Math.round(Math.cos(phase) * amplitude * 0.5 * shakeY * 4) / 4;
+    const offset = springShake.getRenderOffset();
+    const x = Math.abs(offset.x) < 0.0005 ? 0 : Number(offset.x.toFixed(3));
+    const y = Math.abs(offset.y) < 0.0005 ? 0 : Number(offset.y.toFixed(3));
     const next = `translate3d(${x}px, ${y}px, 0)`;
     if (next === lastTransform) return;
     lastTransform = next;
