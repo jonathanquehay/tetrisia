@@ -49,17 +49,18 @@ temblor ya afinado:
 | Constante | Valor |
 | --- | ---: |
 | `TILT_MASS` | 1 |
-| `TILT_STIFFNESS` | 900 |
-| `TILT_DAMPING` | 12 |
-| `TILT_POWER` | 1 |
-| `MAX_TILT_DEG` | 1,5 |
-| `MAX_TILT_DEG_COARSE` | 2 |
-| `TILT_MAX_VELOCITY` | 120 °/s |
-| `PERSPECTIVE_PX` | 900 |
+| `TILT_STIFFNESS` | 700 |
+| `TILT_DAMPING` | 10 |
+| `TILT_POWER` | 1,5 |
+| `MAX_TILT_DEG` | 3,5 |
+| `MAX_TILT_DEG_COARSE` | 5 |
+| `TILT_MAX_VELOCITY` | 220 °/s |
+| `PERSPECTIVE_PX` | 650 |
 
-Derivadas: `ω₀ = 30 rad/s`, `ζ ≈ 0,2`, `ω_d ≈ 29,4 rad/s`, `f ≈ 4,7 Hz`.
+Derivadas: `ω₀ ≈ 26,5 rad/s`, `ζ ≈ 0,19`, `ω_d ≈ 26 rad/s`, `f ≈ 4,1 Hz`.
 Es más lento que la traslación a propósito: la inclinación debe leerse como
-peso, no como vibración.
+peso, no como vibración. Con las amplitudes actuales, una línea inclina ~1,1°
+de pico, un Tetris ~3,4° y el móvil llega al clamp de 5°.
 
 ## 3. Impulsos
 
@@ -67,12 +68,13 @@ El impulso angular es `θ' += amplitud · ω_d · TILT_POWER`, con la dirección
 normalizada y acotada.
 
 - **Hard drop** (`distance > 0`): retroceso sobre X. Amplitud
-  `min(1, 0,35 + distance · 0,03)`; el borde superior se aleja y vuelve. Si hay
+  `min(2, 0,8 + distance · 0,07)`; el borde superior se aleja y vuelve. Si hay
   celdas, el signo de Y puede seguir la columna media para un leve giro lateral.
-- **Líneas**: 1 → 0,25, 2 → 0,35, 3 → 0,5, Tetris → 0,9. Oscilación lateral
+- **Líneas**: 1 → 1, 2 → 1,5, 3 → 2, Tetris → 3. Oscilación lateral
   (`rotateY`) con signo alternado por limpieza para que dos Tetris seguidos no
-  se sumen siempre en el mismo sentido; el Tetris domina.
-- **Misión**: balanceo leve de 0,5 en `rotateY` y 0,3 en `rotateX`, sin tapar la
+  se sumen siempre en el mismo sentido; el Tetris domina. El combo multiplica
+  hasta ×1,45.
+- **Misión**: balanceo de 1,2 en `rotateY` y `rotateX`, sin tapar la
   celebración de partículas existente.
 - **Coalescencia**: dentro de la misma jugada (ventana de 40 ms) gana el ángulo
   más fuerte, igual que en la traslación. Fuera de ella los impulsos se suman
@@ -105,7 +107,7 @@ mantiene para compatibilidad de pruebas.
 5.3. Sin cambios en `index.html`, `main.js`, `style.css` (la capa ya existe de
 la spec 009) salvo el cache-bust.
 
-5.4. Cache-bust: `?v=020` en todos los imports de `js/` y en `index.html`.
+5.4. Cache-bust: `?v=021` en todos los imports de `js/` y en `index.html`.
 `style.css` no cambia.
 
 5.5. Al implementarla, `AGENTS.md` documenta el módulo, la regla de salida
@@ -149,7 +151,7 @@ la spec 009) salvo el cache-bust.
 - [x] Hard drop, Tetris y misión inclinan con intensidad creciente y vuelven.
 - [x] La inclinación y la traslación se escriben en un único transform sobre
       `.board-render-layer`.
-- [x] Amplitud ≤ 1,5° (2° en móvil), sin tapar margen ni mover HUD/overlay.
+- [x] Amplitud ≤ 3,5° (5° en móvil), sin tapar margen ni mover HUD/overlay.
 - [x] `.playfield` no se transforma y los gestos siguen funcionando.
 - [x] Reinicio, game over y movimiento reducido limpian todo a identidad.
 - [x] `dt` acotado, sin `NaN`/`Infinity` y con clamps.

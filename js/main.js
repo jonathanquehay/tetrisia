@@ -1,15 +1,15 @@
-import { Game } from './game.js?v=020';
-import { createEffects } from './effects.js?v=020';
-import { createInput } from './input.js?v=020';
-import { createAudio } from './audio.js?v=020';
-import { createTouchControls } from './touch.js?v=020';
-import { createBoardRenderer, createPreviewRenderer } from './render.js?v=020';
-import { createMissionTracker } from './missions.js?v=020';
-import { createViewportLock } from './viewport-lock.js?v=020';
-import { createPulse } from './pulse.js?v=020';
-import { createFallMotion } from './fall-motion.js?v=020';
-import { createLineCollapse } from './line-collapse.js?v=020';
-import { createLockSettle } from './lock-settle.js?v=020';
+import { Game } from './game.js?v=021';
+import { createEffects } from './effects.js?v=021';
+import { createInput } from './input.js?v=021';
+import { createAudio } from './audio.js?v=021';
+import { createTouchControls } from './touch.js?v=021';
+import { createBoardRenderer, createPreviewRenderer } from './render.js?v=021';
+import { createMissionTracker } from './missions.js?v=021';
+import { createViewportLock } from './viewport-lock.js?v=021';
+import { createPulse } from './pulse.js?v=021';
+import { createFallMotion } from './fall-motion.js?v=021';
+import { createLineCollapse } from './line-collapse.js?v=021';
+import { createLockSettle } from './lock-settle.js?v=021';
 
 const game = new Game();
 

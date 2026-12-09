@@ -1,5 +1,5 @@
-import { COLORS, SHAPES } from './pieces.js?v=020';
-import { createSpringShake } from './spring-shake.js?v=020';
+import { COLORS, SHAPES } from './pieces.js?v=021';
+import { createSpringShake } from './spring-shake.js?v=021';
 
 const FALLBACK_COLOR = '#8a97a8';
 const DEFAULT_MAX_PARTICLES = 520;
@@ -193,7 +193,9 @@ export function createEffects(canvas, {
     scaleY: shakeY,
     maxX: coarsePointer ? 64 : 44,
     maxY: coarsePointer ? 40 : 30,
+    maxTiltDeg: coarsePointer ? 5 : 3.5,
   });
+  const tiltScale = coarsePointer ? 1.35 : 1;
   const IMPACT_WINDOW_MS = 40;
   let lastImpactAt = -Infinity;
   let lastImpactAmplitude = 0;
@@ -381,7 +383,7 @@ export function createEffects(canvas, {
     if (reduced || !container) return false;
     const amp = Number(amplitudeDeg);
     if (!Number.isFinite(amp) || amp <= 0) return false;
-    springShake.tiltImpulse(amp, { dirX, dirY });
+    springShake.tiltImpulse(amp * tiltScale, { dirX, dirY });
     return true;
   }
 
@@ -489,8 +491,8 @@ export function createEffects(canvas, {
       // con una componente vertical corta.
       if (triggerShake(amplitude, { dirX: 1, dirY: 0.25 })) {
         tiltSign = -tiltSign;
-        const tilt = (lineCount >= 4 ? 0.9 : 0.25 + (lineCount - 1) * 0.13) * comboBoost;
-        triggerTilt(Math.min(1.5, tilt), { dirX: tiltSign, dirY: 0.15 });
+        const tilt = (lineCount >= 4 ? 3 : 1 + (lineCount - 1) * 0.5) * comboBoost;
+        triggerTilt(Math.min(3.2, tilt), { dirX: tiltSign, dirY: 0.15 });
       }
     }
   }
@@ -579,7 +581,7 @@ export function createEffects(canvas, {
 
   function missionBurst() {
     if (reduced) return;
-    triggerTilt(0.5, { dirX: 1, dirY: 0.6 });
+    triggerTilt(1.2, { dirX: 1, dirY: 0.6 });
     const palette = ['#a6d6e0', '#a99ad6', '#dfc27a', '#e6ebf2'];
     const originX = width / 2;
     const originY = height * 0.45;
@@ -623,7 +625,7 @@ export function createEffects(canvas, {
     const meanX = xs.reduce((total, column) => total + column, 0) / xs.length;
     const dirX = clamp((2 * (meanX + 0.5)) / columns - 1, -0.45, 0.45);
     triggerShake(Math.min(18, 5 + distance * 0.4), { dirX, dirY: 1 });
-    triggerTilt(Math.min(1, 0.35 + distance * 0.03), { dirX: -dirX * 0.4, dirY: 1 });
+    triggerTilt(Math.min(2, 0.8 + distance * 0.07), { dirX: -dirX * 0.4, dirY: 1 });
 
     const streaks = Math.min(12, 4 + Math.floor(distance / 4));
     for (let i = 0; i < streaks; i += 1) {

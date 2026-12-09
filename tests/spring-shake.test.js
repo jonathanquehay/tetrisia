@@ -324,7 +324,7 @@ test('sin impulso angular no hay inclinación', () => {
 
   assert.deepEqual(shake.getTilt(), { pitch: 0, yaw: 0, vPitch: 0, vYaw: 0 });
   const transform = shake.getRenderTransform();
-  assert.ok(transform.startsWith('perspective(900px) translate3d('));
+  assert.ok(transform.startsWith(`perspective(${SPRING_SHAKE.PERSPECTIVE_PX}px) translate3d(`));
   assert.ok(transform.includes('rotateX(0deg) rotateY(0deg)'));
 });
 
@@ -366,7 +366,7 @@ test('la inclinación rebota y termina exacta en cero', () => {
 });
 
 test('el ángulo se acota a 1,5° (2° en puntero grueso)', () => {
-  for (const [options, limit] of [[{}, 1.5], [{ maxTiltDeg: 2 }, 2]]) {
+  for (const [options, limit] of [[{}, 3.5], [{ maxTiltDeg: 5 }, 5]]) {
     const shake = createSpringShake(options);
     shake.tiltImpulse(90, { dirX: 1, dirY: 1 });
     for (let i = 0; i < 400; i += 1) {
@@ -418,7 +418,7 @@ test('getRenderTransform compone perspective, traslación y rotaciones en orden'
   shake.update(16);
 
   const transform = shake.getRenderTransform();
-  assert.ok(transform.startsWith('perspective(900px) translate3d('));
+  assert.ok(transform.startsWith(`perspective(${SPRING_SHAKE.PERSPECTIVE_PX}px) translate3d(`));
   assert.ok(transform.indexOf('rotateX(') < transform.indexOf('rotateY('));
   assert.match(transform, /rotateX\(-?[\d.]+deg\) rotateY\(-?[\d.]+deg\)$/);
   assert.ok(!transform.includes('scale'), 'sin scale');
@@ -476,7 +476,8 @@ test('un Tetris inclina más que una línea y el sentido lateral alterna', () =>
   effects.handle('lines', { rows: [19], colors: [Array(10).fill('I')], count: 1 });
   effects.update(16);
   const singleYaw = readYaw();
-  effects.update(50);
+  // Deja que la primera inclinación se asiente antes de medir la segunda.
+  for (let i = 0; i < 60; i += 1) effects.update(50);
 
   effects.handle('lines', {
     rows: [16, 17, 18, 19],

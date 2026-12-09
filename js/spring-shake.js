@@ -17,13 +17,13 @@ export const SPRING_SHAKE = {
   // Inclinación 3D: resorte angular más lento que la traslación para que se lea
   // como peso, no como vibración.
   TILT_MASS: 1,
-  TILT_STIFFNESS: 900,
-  TILT_DAMPING: 12,
-  TILT_POWER: 1,
-  MAX_TILT_DEG: 1.5,
-  MAX_TILT_DEG_COARSE: 2,
-  TILT_MAX_VELOCITY: 120,
-  PERSPECTIVE_PX: 900,
+  TILT_STIFFNESS: 700,
+  TILT_DAMPING: 10,
+  TILT_POWER: 1.5,
+  MAX_TILT_DEG: 3.5,
+  MAX_TILT_DEG_COARSE: 5,
+  TILT_MAX_VELOCITY: 220,
+  PERSPECTIVE_PX: 650,
   EPSILON_DEG: 0.005,
 };
 
