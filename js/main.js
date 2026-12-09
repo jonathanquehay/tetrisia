@@ -1,14 +1,15 @@
-import { Game } from './game.js?v=017';
-import { createEffects } from './effects.js?v=017';
-import { createInput } from './input.js?v=017';
-import { createAudio } from './audio.js?v=017';
-import { createTouchControls } from './touch.js?v=017';
-import { createBoardRenderer, createPreviewRenderer } from './render.js?v=017';
-import { createMissionTracker } from './missions.js?v=017';
-import { createViewportLock } from './viewport-lock.js?v=017';
-import { createPulse } from './pulse.js?v=017';
-import { createFallMotion } from './fall-motion.js?v=017';
-import { createLineCollapse } from './line-collapse.js?v=017';
+import { Game } from './game.js?v=018';
+import { createEffects } from './effects.js?v=018';
+import { createInput } from './input.js?v=018';
+import { createAudio } from './audio.js?v=018';
+import { createTouchControls } from './touch.js?v=018';
+import { createBoardRenderer, createPreviewRenderer } from './render.js?v=018';
+import { createMissionTracker } from './missions.js?v=018';
+import { createViewportLock } from './viewport-lock.js?v=018';
+import { createPulse } from './pulse.js?v=018';
+import { createFallMotion } from './fall-motion.js?v=018';
+import { createLineCollapse } from './line-collapse.js?v=018';
+import { createLockSettle } from './lock-settle.js?v=018';
 
 const game = new Game();
 
@@ -79,6 +80,8 @@ const pulse = createPulse();
 const fallMotion = createFallMotion();
 // Colapso de filas: interpola solo el dibujo de la pila tras limpiar líneas.
 const lineCollapse = createLineCollapse({ height: game.height });
+// Asentamiento elástico: interpola solo el dibujo de la pieza recién bloqueada.
+const lockSettle = createLockSettle({ columns: boardRenderer.columns, rows: boardRenderer.rows });
 const reducedMotionQuery = typeof globalThis.matchMedia === 'function'
   ? globalThis.matchMedia('(prefers-reduced-motion: reduce)')
   : null;
@@ -115,9 +118,14 @@ function syncMusicState() {
 
 game.on('lock', (payload) => {
   if (!payload || !payload.cleared) syncMusicState();
+  // Con limpieza manda el colapso de filas; sin limpieza, la pieza se asienta.
+  if (payload && payload.cleared === 0) {
+    lockSettle.start({ cells: payload.cells, type: payload.type });
+  }
 });
 game.on('lines', syncMusicState);
 game.on('lines', (payload) => lineCollapse.start(payload && payload.rows));
+game.on('lines', () => lockSettle.reset());
 game.on('gameover', () => audio.setMusicState('gameover'));
 game.on('reset', syncMusicState);
 
@@ -326,8 +334,15 @@ function renderFrame(dt) {
   // simulación ya movió la pieza, solo cambia el píxel.
   const offsetY = fallMotion.update(game, dt, { reducedMotion });
   lineCollapse.update(dt, { reducedMotion });
+  lockSettle.update(dt, { reducedMotion });
 
-  boardRenderer.draw(game, { pulse: pulseValue, reducedMotion, offsetY, collapse: lineCollapse });
+  boardRenderer.draw(game, {
+    pulse: pulseValue,
+    reducedMotion,
+    offsetY,
+    collapse: lineCollapse,
+    settle: lockSettle,
+  });
   effects.syncGhost(game);
   effects.update(dt, { pulse: pulseValue });
   effects.draw();
@@ -347,6 +362,7 @@ function afterRestart() {
   pulse.reset();
   fallMotion.reset();
   lineCollapse.reset();
+  lockSettle.reset();
   if (game.frameId === null) game.startLoop({ onFrame: renderFrame });
 }
 
@@ -367,12 +383,14 @@ if (globalThis.__tetris) {
   globalThis.__tetris.pulse = pulse;
   globalThis.__tetris.fallMotion = fallMotion;
   globalThis.__tetris.lineCollapse = lineCollapse;
+  globalThis.__tetris.lockSettle = lockSettle;
 }
 
 game.on('gameover', () => {
   if (input) input.releaseAll();
   if (touch) touch.releaseAll();
   lineCollapse.reset();
+  lockSettle.reset();
 });
 
 document.getElementById('restart-button')?.addEventListener('click', restartGame);

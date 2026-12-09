@@ -1,4 +1,4 @@
-import { COLORS, SHAPES, getCells } from './pieces.js?v=017';
+import { COLORS, SHAPES, getCells } from './pieces.js?v=018';
 
 const BACKGROUND_TOP = '#131b28';
 const BACKGROUND_BOTTOM = '#0b1119';
@@ -192,6 +192,10 @@ export function createBoardRenderer(canvas, { cellSize = 30, columns = 10, rows 
     // dibuja por encima de su posición final mientras la pila cae a su sitio.
     const collapse = options ? options.collapse : null;
     const hasCollapse = collapse && typeof collapse.shiftFor === 'function';
+    // Asentamiento al bloquear: esas celdas ya están en la cuadrícula, así que se
+    // omiten del bucle normal y se dibujan aparte con su rebote.
+    const settle = options ? options.settle : null;
+    const hasSettle = settle && typeof settle.hides === 'function';
 
     ctx.clearRect(0, 0, width, height);
     drawBackground(pulse);
@@ -204,9 +208,16 @@ export function createBoardRenderer(canvas, { cellSize = 30, columns = 10, rows 
       const drawY = (y - shift) * cellSize;
       for (let x = 0; x < columns; x += 1) {
         const type = row[x];
-        if (type) {
+        if (type && !(hasSettle && settle.hides(x, y))) {
           drawCell(ctx, x * cellSize, drawY, cellSize, COLORS[type] ?? FALLBACK_COLOR);
         }
+      }
+    }
+
+    if (hasSettle && settle.isActive()) {
+      for (const cell of settle.getCells()) {
+        const color = COLORS[cell.type] ?? FALLBACK_COLOR;
+        drawCell(ctx, cell.x * cellSize, (cell.y - cell.offset) * cellSize, cellSize, color);
       }
     }
 

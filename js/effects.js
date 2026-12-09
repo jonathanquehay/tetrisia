@@ -1,4 +1,4 @@
-import { COLORS, SHAPES } from './pieces.js?v=017';
+import { COLORS, SHAPES } from './pieces.js?v=018';
 
 const FALLBACK_COLOR = '#8a97a8';
 const DEFAULT_MAX_PARTICLES = 420;

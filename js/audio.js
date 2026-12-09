@@ -1,4 +1,4 @@
-import { BPM as PULSE_BPM, nextStepDelaySeconds, stepSeconds } from './pulse.js?v=017';
+import { BPM as PULSE_BPM, nextStepDelaySeconds, stepSeconds } from './pulse.js?v=018';
 
 const STORAGE_KEY = 'tetris:muted';
 const MASTER_LEVEL = 0.9;
