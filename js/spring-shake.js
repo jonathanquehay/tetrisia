@@ -4,10 +4,12 @@
 // en píxeles que el render aplica como transform.
 export const SPRING_SHAKE = {
   MASS: 1,
-  STIFFNESS: 3000,
-  DAMPING: 42,
-  POWER: 1.35,
-  MAX_VELOCITY: 1800,
+  // Más blando y menos amortiguado que la primera propuesta: el golpe llega más
+  // lejos y el rebote se ve antes de asentarse.
+  STIFFNESS: 1800,
+  DAMPING: 20,
+  POWER: 1.6,
+  MAX_VELOCITY: 2600,
   MAX_DELTA_MS: 50,
   SUBSTEP_MS: 4,
   EPSILON_PX: 0.01,

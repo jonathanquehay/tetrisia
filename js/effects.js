@@ -191,8 +191,8 @@ export function createEffects(canvas, {
   const springShake = createSpringShake({
     scaleX: shakeX,
     scaleY: shakeY,
-    maxX: coarsePointer ? 28 : 22,
-    maxY: coarsePointer ? 22 : 16,
+    maxX: coarsePointer ? 42 : 30,
+    maxY: coarsePointer ? 28 : 20,
   });
   const IMPACT_WINDOW_MS = 40;
   let lastImpactAt = -Infinity;
@@ -469,7 +469,7 @@ export function createEffects(canvas, {
     }
 
     if (!reduced) {
-      const amplitude = lineCount >= 4 ? 18 : 7 + (lineCount - 1) * 2;
+      const amplitude = lineCount >= 4 ? 24 : 9 + (lineCount - 1) * 3;
       // La sacudida de líneas conserva el carácter lateral dominante de antes,
       // con una componente vertical corta.
       triggerShake(amplitude, { dirX: 1, dirY: 0.25 });
@@ -602,7 +602,7 @@ export function createEffects(canvas, {
     // El impulso sigue la columna media: la sacudida “empuja” donde cayó.
     const meanX = xs.reduce((total, column) => total + column, 0) / xs.length;
     const dirX = clamp((2 * (meanX + 0.5)) / columns - 1, -0.45, 0.45);
-    triggerShake(Math.min(10, 3 + distance * 0.28), { dirX, dirY: 1 });
+    triggerShake(Math.min(14, 4 + distance * 0.35), { dirX, dirY: 1 });
 
     const streaks = Math.min(12, 4 + Math.floor(distance / 4));
     for (let i = 0; i < streaks; i += 1) {

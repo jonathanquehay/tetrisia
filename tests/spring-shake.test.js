@@ -85,8 +85,23 @@ test('los parámetros por defecto forman un resorte subamortiguado', () => {
   assert.ok(OMEGA0 > 0);
   assert.ok(ZETA > 0 && ZETA < 1, `zeta: ${ZETA}`);
   assert.ok(OMEGA_D > 0 && OMEGA_D < OMEGA0);
-  assert.ok(Math.abs(FREQ_HZ - 8.07) < 0.1, `frecuencia: ${FREQ_HZ}`);
+  assert.ok(FREQ_HZ > 5 && FREQ_HZ < 8, `frecuencia: ${FREQ_HZ}`);
+  assert.ok(Math.abs(FREQ_HZ - OMEGA_D / (2 * Math.PI)) < 1e-9);
   assert.equal(SPRING_SHAKE.MASS, 1);
+});
+
+test('el pico visible está al nivel de la amplitud pedida', () => {
+  const shake = createSpringShake();
+  shake.impulse(12, { dirX: 1, dirY: 0 });
+
+  let peak = 0;
+  for (let i = 0; i < 200; i += 1) {
+    shake.update(1);
+    peak = Math.max(peak, shake.getState().x);
+  }
+
+  assert.ok(peak >= 10, `pico demasiado pequeño: ${peak}`);
+  assert.ok(peak <= 30, `pico fuera del clamp: ${peak}`);
 });
 
 test('sin impulso no hay movimiento ni transform', () => {
