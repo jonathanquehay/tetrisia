@@ -2,7 +2,7 @@
 // las filas supervivientes se dibujan en su posición antigua y caen a la nueva.
 // La simulación no cambia (limpieza, puntuación, spawn y eventos siguen
 // intactos): esto solo calcula cuántas filas se dibuja cada fila por encima.
-import { easeOutQuad } from './fall-motion.js?v=021';
+import { easeOutQuad } from './fall-motion.js?v=022';
 
 export const COLLAPSE_MS = 140;
 export const TETRIS_COLLAPSE_MS = 180;

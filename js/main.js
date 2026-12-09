@@ -1,15 +1,15 @@
-import { Game } from './game.js?v=021';
-import { createEffects } from './effects.js?v=021';
-import { createInput } from './input.js?v=021';
-import { createAudio } from './audio.js?v=021';
-import { createTouchControls } from './touch.js?v=021';
-import { createBoardRenderer, createPreviewRenderer } from './render.js?v=021';
-import { createMissionTracker } from './missions.js?v=021';
-import { createViewportLock } from './viewport-lock.js?v=021';
-import { createPulse } from './pulse.js?v=021';
-import { createFallMotion } from './fall-motion.js?v=021';
-import { createLineCollapse } from './line-collapse.js?v=021';
-import { createLockSettle } from './lock-settle.js?v=021';
+import { Game } from './game.js?v=022';
+import { createEffects } from './effects.js?v=022';
+import { createInput } from './input.js?v=022';
+import { createAudio } from './audio.js?v=022';
+import { createTouchControls } from './touch.js?v=022';
+import { createBoardRenderer, createPreviewRenderer } from './render.js?v=022';
+import { createMissionTracker } from './missions.js?v=022';
+import { createViewportLock } from './viewport-lock.js?v=022';
+import { createPulse } from './pulse.js?v=022';
+import { createFallMotion } from './fall-motion.js?v=022';
+import { createLineCollapse } from './line-collapse.js?v=022';
+import { createLockSettle } from './lock-settle.js?v=022';
 
 const game = new Game();
 
@@ -49,6 +49,7 @@ function syncCanvasSize() {
   playfield.style.width = `${width}px`;
   playfield.style.height = `${height}px`;
   boardRenderer.resize(width, height);
+  boardRenderer.resetGlow();
   effects.resize(width, height);
 }
 
@@ -121,6 +122,7 @@ game.on('lock', (payload) => {
   // Con limpieza manda el colapso de filas; sin limpieza, la pieza se asienta.
   if (payload && payload.cleared === 0) {
     lockSettle.start({ cells: payload.cells, type: payload.type });
+    boardRenderer.addGlow(payload.cells, payload.type);
   }
 });
 game.on('lines', syncMusicState);
@@ -342,6 +344,7 @@ function renderFrame(dt) {
     offsetY,
     collapse: lineCollapse,
     settle: lockSettle,
+    dt,
   });
   effects.syncGhost(game);
   effects.update(dt, { pulse: pulseValue });
@@ -363,6 +366,7 @@ function afterRestart() {
   fallMotion.reset();
   lineCollapse.reset();
   lockSettle.reset();
+  boardRenderer.resetGlow();
   if (game.frameId === null) game.startLoop({ onFrame: renderFrame });
 }
 
@@ -391,6 +395,7 @@ game.on('gameover', () => {
   if (touch) touch.releaseAll();
   lineCollapse.reset();
   lockSettle.reset();
+  boardRenderer.resetGlow();
 });
 
 document.getElementById('restart-button')?.addEventListener('click', restartGame);

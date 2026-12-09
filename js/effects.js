@@ -1,5 +1,5 @@
-import { COLORS, SHAPES } from './pieces.js?v=021';
-import { createSpringShake } from './spring-shake.js?v=021';
+import { COLORS, SHAPES } from './pieces.js?v=022';
+import { createSpringShake } from './spring-shake.js?v=022';
 
 const FALLBACK_COLOR = '#8a97a8';
 const DEFAULT_MAX_PARTICLES = 520;
