@@ -135,7 +135,7 @@ test('el movimiento rebota: cruza cero y vuelve con menos amplitud', () => {
   const firstPeak = Math.max(...xs.slice(0, 40));
   const firstCross = xs.findIndex((value, index) => index > 5 && value < 0);
   assert.ok(firstCross > 0, 'debe cruzar cero');
-  const reboundPeak = Math.max(...xs.slice(firstCross, firstCross + 40));
+  const reboundPeak = Math.max(...xs.slice(firstCross, firstCross + 120));
 
   assert.ok(reboundPeak > 0.001, `debe rebotar: ${reboundPeak}`);
   assert.ok(reboundPeak < firstPeak, `rebote menor: ${reboundPeak} < ${firstPeak}`);
@@ -145,7 +145,7 @@ test('cada rebote pierde energía y acaba en reposo exacto', () => {
   const shake = createSpringShake();
   shake.impulse(20, { dirX: 1, dirY: 1 });
 
-  const xs = sample(shake, 500);
+  const xs = sample(shake, 1200);
   const positivePeaks = [];
   for (let i = 1; i < xs.length - 1; i += 1) {
     if (xs[i] > xs[i - 1] && xs[i] >= xs[i + 1] && xs[i] > 0.001) positivePeaks.push(xs[i]);

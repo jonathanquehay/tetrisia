@@ -6,10 +6,10 @@ export const SPRING_SHAKE = {
   MASS: 1,
   // Más blando y menos amortiguado que la primera propuesta: el golpe llega más
   // lejos y el rebote se ve antes de asentarse.
-  STIFFNESS: 1800,
-  DAMPING: 20,
-  POWER: 1.6,
-  MAX_VELOCITY: 2600,
+  STIFFNESS: 1400,
+  DAMPING: 14,
+  POWER: 1.9,
+  MAX_VELOCITY: 3200,
   MAX_DELTA_MS: 50,
   SUBSTEP_MS: 4,
   EPSILON_PX: 0.01,

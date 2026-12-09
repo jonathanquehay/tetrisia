@@ -2,7 +2,7 @@ import { COLORS, SHAPES } from './pieces.js?v=019';
 import { createSpringShake } from './spring-shake.js?v=019';
 
 const FALLBACK_COLOR = '#8a97a8';
-const DEFAULT_MAX_PARTICLES = 420;
+const DEFAULT_MAX_PARTICLES = 520;
 const MAX_FLASHES = 8;
 const MAX_TRAILS = 6;
 const MAX_TEXTS = 8;
@@ -13,9 +13,9 @@ const FADE_IN = 0.08;
 
 // Presupuesto de emisión por evento: nunca se sobrepasa el pool con un solo golpe.
 const SPAWN_BUDGET = {
-  lock: 32,
-  lines: 120,
-  harddrop: 12,
+  lock: 40,
+  lines: 160,
+  harddrop: 16,
   mission: 90,
   beat: 8,
 };
@@ -134,10 +134,10 @@ function createText() {
 }
 
 const LINE_TEXT_STYLES = {
-  1: { label: 'x1', color: '#e6ebf2', size: 46, scale: 1, glow: false },
-  2: { label: 'x2', color: '#dfc27a', size: 54, scale: 1.06, glow: false },
-  3: { label: 'x3', color: '#deaa7a', size: 62, scale: 1.12, glow: true },
-  4: { label: 'x4', suffix: 'TETRIS!', color: '#cf8b8b', size: 70, scale: 1.18, glow: true },
+  1: { label: 'x1', color: '#e6ebf2', size: 52, scale: 1, glow: false },
+  2: { label: 'x2', color: '#dfc27a', size: 60, scale: 1.06, glow: false },
+  3: { label: 'x3', color: '#deaa7a', size: 68, scale: 1.12, glow: true },
+  4: { label: 'x4', suffix: 'TETRIS!', color: '#cf8b8b', size: 78, scale: 1.18, glow: true },
 };
 
 export function createEffects(canvas, {
@@ -191,8 +191,8 @@ export function createEffects(canvas, {
   const springShake = createSpringShake({
     scaleX: shakeX,
     scaleY: shakeY,
-    maxX: coarsePointer ? 42 : 30,
-    maxY: coarsePointer ? 28 : 20,
+    maxX: coarsePointer ? 64 : 44,
+    maxY: coarsePointer ? 40 : 30,
   });
   const IMPACT_WINDOW_MS = 40;
   let lastImpactAt = -Infinity;
@@ -433,10 +433,10 @@ export function createEffects(canvas, {
     });
   }
 
-  function dissolveLines({ rows: clearedRows, colors, count }) {
+  function dissolveLines({ rows: clearedRows, colors, count, combo }) {
     const rowList = Array.isArray(clearedRows) ? clearedRows : [];
     const lineCount = Number.isFinite(count) ? count : rowList.length;
-    addFlash(rowList, colors, reduced ? 130 : 190);
+    addFlash(rowList, colors, reduced ? 160 : 260);
 
     if (!reduced) {
       const colorRows = Array.isArray(colors) ? colors : [];
@@ -448,7 +448,7 @@ export function createEffects(canvas, {
           const color = COLORS[type] ?? FALLBACK_COLOR;
           const centerX = (x + 0.5) * cellSize;
           const centerY = (rowList[r] + 0.5) * cellSize;
-          for (let i = 0; i < 3; i += 1) {
+          for (let i = 0; i < 4; i += 1) {
             const spark = Math.random() < 0.18;
             spawnParticle({
               x: centerX + randomBetween(-cellSize * 0.35, cellSize * 0.35),
@@ -469,7 +469,9 @@ export function createEffects(canvas, {
     }
 
     if (!reduced) {
-      const amplitude = lineCount >= 4 ? 24 : 9 + (lineCount - 1) * 3;
+      // El combo amplifica el golpe: cada limpieza encadenada pega más.
+      const comboBoost = 1 + Math.min(Math.max((Number(combo) || 1) - 1, 0), 5) * 0.09;
+      const amplitude = (lineCount >= 4 ? 30 : 12 + (lineCount - 1) * 4) * comboBoost;
       // La sacudida de líneas conserva el carácter lateral dominante de antes,
       // con una componente vertical corta.
       triggerShake(amplitude, { dirX: 1, dirY: 0.25 });
@@ -602,7 +604,7 @@ export function createEffects(canvas, {
     // El impulso sigue la columna media: la sacudida “empuja” donde cayó.
     const meanX = xs.reduce((total, column) => total + column, 0) / xs.length;
     const dirX = clamp((2 * (meanX + 0.5)) / columns - 1, -0.45, 0.45);
-    triggerShake(Math.min(14, 4 + distance * 0.35), { dirX, dirY: 1 });
+    triggerShake(Math.min(18, 5 + distance * 0.4), { dirX, dirY: 1 });
 
     const streaks = Math.min(12, 4 + Math.floor(distance / 4));
     for (let i = 0; i < streaks; i += 1) {
@@ -783,7 +785,7 @@ export function createEffects(canvas, {
     for (const flash of flashes) {
       if (!flash.active) continue;
       const progress = Math.max(0, flash.life / flash.maxLife);
-      const alpha = 0.7 * progress;
+      const alpha = 0.9 * progress;
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       for (let i = 0; i < flash.rows.length; i += 1) {

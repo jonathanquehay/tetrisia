@@ -133,7 +133,7 @@ test('el temblor de líneas escala y restaura el transform', () => {
   effects.handle('lines', { rows: [19], colors: [Array(10).fill('I')], count: 1 });
   effects.update(33);
   const single = readX();
-  for (let i = 0; i < 20; i += 1) effects.update(50);
+  for (let i = 0; i < 40; i += 1) effects.update(50);
   assert.equal(container.style.transform, '');
 
   effects.handle('lines', {
@@ -148,7 +148,7 @@ test('el temblor de líneas escala y restaura el transform', () => {
   assert.ok(tetris >= 11, `temblor de Tetris: ${tetris}`);
   assert.ok(tetris > single * 2, `el Tetris debe sacudir más: ${tetris} vs ${single}`);
 
-  for (let i = 0; i < 20; i += 1) effects.update(50);
+  for (let i = 0; i < 40; i += 1) effects.update(50);
   assert.equal(container.style.transform, '');
 });
 
@@ -212,7 +212,7 @@ test('cada evento respeta su presupuesto de emisión', () => {
 
   effects.handle('lines', { rows, colors, count: 4 });
   const afterLines = effects.getParticleCount();
-  assert.ok(afterLines <= 120, `disolución: ${afterLines}`);
+  assert.ok(afterLines <= 160, `disolución: ${afterLines}`);
 
   effects.handle('lock', { type: 'T', cells: CELLS });
   const afterLock = effects.getParticleCount();

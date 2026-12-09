@@ -47,18 +47,19 @@ Constantes finales (`js/spring-shake.js`):
 | Constante | Valor |
 | --- | ---: |
 | `MASS` | 1 |
-| `STIFFNESS` | 1800 |
-| `DAMPING` | 20 |
-| `POWER` | 1,6 |
-| `MAX_VELOCITY` | 2600 px/s |
+| `STIFFNESS` | 1400 |
+| `DAMPING` | 14 |
+| `POWER` | 1,9 |
+| `MAX_VELOCITY` | 3200 px/s |
 | `MAX_DELTA_MS` | 50 |
 | `SUBSTEP_MS` | 4 |
 | `EPSILON_PX` | 0,01 |
 | `EPSILON_VELOCITY` | 0,05 |
 
-Derivadas: `ω₀ ≈ 42,4 rad/s`, `ζ ≈ 0,236`, `ω_d ≈ 41,3 rad/s`,
-`f ≈ 6,6 Hz`. La frecuencia baja y el rebote largo hacen el golpe más pesado
-que la propuesta inicial de 8 Hz.
+Derivadas: `ω₀ ≈ 37,4 rad/s`, `ζ ≈ 0,187`, `ω_d ≈ 36,7 rad/s`,
+`f ≈ 5,8 Hz`. La frecuencia baja y el rebote largo hacen el golpe más pesado
+que la propuesta inicial de 8 Hz; la sacudida tarda ~1,2 s en asentarse, con la
+mayor parte de la energía gastada en los primeros 400 ms.
 
 ## 3. Impulsos
 
@@ -66,10 +67,11 @@ que la propuesta inicial de 8 Hz.
 normalizada `(dirX, dirY)` y se suma a la velocidad, acotada a
 `±MAX_VELOCITY`.
 
-- **Hard drop** (`distance > 0`): `amplitud = min(14, 4 + distance·0,35)`,
+- **Hard drop** (`distance > 0`): `amplitud = min(18, 5 + distance·0,4)`,
   `dirY = 1` y `dirX` según la columna media de la pieza, acotado a ±0,45.
-- **Líneas**: 1 → 9, 2 → 12, 3 → 15, 4 (Tetris) → 24. `dirX = 1`,
-  `dirY = 0,25`, conservando el carácter lateral dominante del temblor previo.
+- **Líneas**: 1 → 12, 2 → 16, 3 → 20, 4 (Tetris) → 30, multiplicado por
+  `1 + 0,09·min(combo − 1, 5)` (hasta ×1,45). `dirX = 1`, `dirY = 0,25`,
+  conservando el carácter lateral dominante del temblor previo.
 - **Coalescencia**: dos impactos a menos de 40 ms (la misma jugada) no suman
   dos sacudidas completas: gana el más fuerte. Fuera de esa ventana los
   impulsos se acumulan con tope.
@@ -78,14 +80,15 @@ normalizada `(dirX, dirY)` y se suma a la velocidad, acotada a
 
 - Posición interna acotada por `maxX / scaleX` y `maxY / scaleY`.
 - Salida: `renderX = clamp(x·scaleX, ±maxX)`, `renderY = clamp(y·scaleY, ±maxY)`.
-- Escritorio: `maxX = 30`, `maxY = 20`. Puntero grueso: `maxX = 42`,
-  `maxY = 28`, con `scaleX = 1,8` y `scaleY = 1,35`.
+- Escritorio: `maxX = 44`, `maxY = 30`. Puntero grueso: `maxX = 64`,
+  `maxY = 40`, con `scaleX = 1,8` y `scaleY = 1,35`.
 - Velocidad acotada; amplitudes no finitas o negativas se ignoran; nunca se
   propaga `NaN` ni `Infinity`.
 
 En la primera propuesta el pico visible de una línea era ~3 px y el de un
-Tetris ~8 px; con estos valores el pico es ~9 px y ~24 px, y el rebote se
-aprecia durante más tiempo.
+Tetris ~8 px; ahora el pico es ~17 px y ~38 px en escritorio, hasta ~64 px de
+Tetris y ~34 px verticales de hard drop en móvil, y el rebote se aprecia
+durante más de medio segundo.
 
 ## 5. Integración
 
