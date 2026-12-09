@@ -1,5 +1,5 @@
-import { COLORS, SHAPES } from './pieces.js?v=019';
-import { createSpringShake } from './spring-shake.js?v=019';
+import { COLORS, SHAPES } from './pieces.js?v=020';
+import { createSpringShake } from './spring-shake.js?v=020';
 
 const FALLBACK_COLOR = '#8a97a8';
 const DEFAULT_MAX_PARTICLES = 520;
@@ -197,6 +197,9 @@ export function createEffects(canvas, {
   const IMPACT_WINDOW_MS = 40;
   let lastImpactAt = -Infinity;
   let lastImpactAmplitude = 0;
+  // Alterna el sentido del giro lateral para que dos limpiezas seguidas no se
+  // sumen siempre hacia el mismo lado.
+  let tiltSign = 1;
 
   function resetFreeList() {
     freeCount = particles.length;
@@ -356,20 +359,30 @@ export function createEffects(canvas, {
   }
 
   function triggerShake(amplitude, { dirX = 0, dirY = 1 } = {}) {
-    if (reduced || !container) return;
+    if (reduced || !container) return false;
     const amp = Number(amplitude);
-    if (!Number.isFinite(amp) || amp <= 0) return;
+    if (!Number.isFinite(amp) || amp <= 0) return false;
 
     // Misma jugada (hard drop + limpieza, Tetris + hard drop): gana el impacto
     // más fuerte en vez de sumar dos sacudidas completas.
     if (elapsed - lastImpactAt < IMPACT_WINDOW_MS) {
-      if (amp <= lastImpactAmplitude) return;
+      if (amp <= lastImpactAmplitude) return false;
       springShake.stop();
     }
 
     lastImpactAt = elapsed;
     lastImpactAmplitude = amp;
     springShake.impulse(amp, { dirX, dirY });
+    return true;
+  }
+
+  // Comparte la salida de transform con la traslación: nunca se escribe aparte.
+  function triggerTilt(amplitudeDeg, { dirX = 0, dirY = 1 } = {}) {
+    if (reduced || !container) return false;
+    const amp = Number(amplitudeDeg);
+    if (!Number.isFinite(amp) || amp <= 0) return false;
+    springShake.tiltImpulse(amp, { dirX, dirY });
+    return true;
   }
 
   function lockBurst({ type, cells }) {
@@ -474,7 +487,11 @@ export function createEffects(canvas, {
       const amplitude = (lineCount >= 4 ? 30 : 12 + (lineCount - 1) * 4) * comboBoost;
       // La sacudida de líneas conserva el carácter lateral dominante de antes,
       // con una componente vertical corta.
-      triggerShake(amplitude, { dirX: 1, dirY: 0.25 });
+      if (triggerShake(amplitude, { dirX: 1, dirY: 0.25 })) {
+        tiltSign = -tiltSign;
+        const tilt = (lineCount >= 4 ? 0.9 : 0.25 + (lineCount - 1) * 0.13) * comboBoost;
+        triggerTilt(Math.min(1.5, tilt), { dirX: tiltSign, dirY: 0.15 });
+      }
     }
   }
 
@@ -562,6 +579,7 @@ export function createEffects(canvas, {
 
   function missionBurst() {
     if (reduced) return;
+    triggerTilt(0.5, { dirX: 1, dirY: 0.6 });
     const palette = ['#a6d6e0', '#a99ad6', '#dfc27a', '#e6ebf2'];
     const originX = width / 2;
     const originY = height * 0.45;
@@ -605,6 +623,7 @@ export function createEffects(canvas, {
     const meanX = xs.reduce((total, column) => total + column, 0) / xs.length;
     const dirX = clamp((2 * (meanX + 0.5)) / columns - 1, -0.45, 0.45);
     triggerShake(Math.min(18, 5 + distance * 0.4), { dirX, dirY: 1 });
+    triggerTilt(Math.min(1, 0.35 + distance * 0.03), { dirX: -dirX * 0.4, dirY: 1 });
 
     const streaks = Math.min(12, 4 + Math.floor(distance / 4));
     for (let i = 0; i < streaks; i += 1) {
@@ -702,10 +721,7 @@ export function createEffects(canvas, {
       if (lastTransform !== '') stopShake();
       return;
     }
-    const offset = springShake.getRenderOffset();
-    const x = Math.abs(offset.x) < 0.0005 ? 0 : Number(offset.x.toFixed(3));
-    const y = Math.abs(offset.y) < 0.0005 ? 0 : Number(offset.y.toFixed(3));
-    const next = `translate3d(${x}px, ${y}px, 0)`;
+    const next = springShake.getRenderTransform();
     if (next === lastTransform) return;
     lastTransform = next;
     container.style.transform = next;

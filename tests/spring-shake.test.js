@@ -239,7 +239,7 @@ test('el hard drop sin distancia no sacude y con distancia sí', () => {
 
   effects.handle('harddrop', { type: 'T', cells: CELLS, distance: 6 });
   effects.update(16);
-  assert.match(container.style.transform, /^translate3d\(/);
+  assert.match(container.style.transform, /translate3d\(/);
 });
 
 test('la sacudida no muta el juego y el Tetris pega más que una línea', () => {
@@ -317,4 +317,208 @@ test('tras el reposo el transform vuelve a cadena vacía', () => {
   for (let i = 0; i < 80; i += 1) effects.update(50);
 
   assert.equal(container.style.transform, '');
+});
+
+test('sin impulso angular no hay inclinación', () => {
+  const shake = createSpringShake();
+
+  assert.deepEqual(shake.getTilt(), { pitch: 0, yaw: 0, vPitch: 0, vYaw: 0 });
+  const transform = shake.getRenderTransform();
+  assert.ok(transform.startsWith('perspective(900px) translate3d('));
+  assert.ok(transform.includes('rotateX(0deg) rotateY(0deg)'));
+});
+
+test('dirY inclina en X (retroceso) y dirX en Y (lateral)', () => {
+  const pitch = createSpringShake();
+  pitch.tiltImpulse(1, { dirX: 0, dirY: 1 });
+  pitch.update(16);
+  assert.ok(pitch.getState().rx > 0);
+  assert.ok(Math.abs(pitch.getState().ry) < 1e-9);
+
+  const yaw = createSpringShake();
+  yaw.tiltImpulse(1, { dirX: 1, dirY: 0 });
+  yaw.update(16);
+  assert.ok(yaw.getState().ry > 0);
+  assert.ok(Math.abs(yaw.getState().rx) < 1e-9);
+});
+
+test('la inclinación rebota y termina exacta en cero', () => {
+  const shake = createSpringShake();
+  shake.tiltImpulse(1, { dirX: 1, dirY: 1 });
+
+  let peak = 0;
+  let crossed = false;
+  let last = 0;
+  for (let i = 0; i < 2000; i += 1) {
+    shake.update(1);
+    const yaw = shake.getState().ry;
+    peak = Math.max(peak, Math.abs(yaw));
+    if (last > 0 && yaw < 0) crossed = true;
+    last = yaw;
+    if (!shake.isActive()) break;
+  }
+
+  assert.ok(peak > 0.1, `pico: ${peak}`);
+  assert.equal(crossed, true, 'debe cruzar cero');
+  assert.equal(shake.isActive(), false);
+  assert.equal(shake.getState().rx, 0);
+  assert.equal(shake.getState().ry, 0);
+});
+
+test('el ángulo se acota a 1,5° (2° en puntero grueso)', () => {
+  for (const [options, limit] of [[{}, 1.5], [{ maxTiltDeg: 2 }, 2]]) {
+    const shake = createSpringShake(options);
+    shake.tiltImpulse(90, { dirX: 1, dirY: 1 });
+    for (let i = 0; i < 400; i += 1) {
+      shake.update(16);
+      const state = shake.getState();
+      assert.ok(Math.abs(state.rx) <= limit + 1e-9, `rx ${state.rx}`);
+      assert.ok(Math.abs(state.ry) <= limit + 1e-9, `ry ${state.ry}`);
+    }
+  }
+});
+
+test('la velocidad angular está acotada', () => {
+  const shake = createSpringShake({ tiltMaxVelocity: 5 });
+  shake.tiltImpulse(90, { dirX: 1, dirY: 1 });
+
+  for (let i = 0; i < 100; i += 1) {
+    shake.update(1);
+    const state = shake.getState();
+    assert.ok(Math.abs(state.vrx) <= 5 + 1e-9);
+    assert.ok(Math.abs(state.vry) <= 5 + 1e-9);
+  }
+});
+
+test('amplitudes angulares inválidas se ignoran', () => {
+  const shake = createSpringShake();
+
+  assert.equal(shake.tiltImpulse(0), false);
+  assert.equal(shake.tiltImpulse(-1), false);
+  assert.equal(shake.tiltImpulse(Number.NaN), false);
+  assert.equal(shake.tiltImpulse(Infinity), false);
+  assert.equal(shake.getState().active, false);
+});
+
+test('el dt de la inclinación también se acota a 50 ms', () => {
+  const a = createSpringShake();
+  const b = createSpringShake();
+  a.tiltImpulse(1, { dirX: 1 });
+  b.tiltImpulse(1, { dirX: 1 });
+
+  a.update(1000);
+  b.update(50);
+  assert.ok(Math.abs(a.getState().ry - b.getState().ry) < 1e-9);
+});
+
+test('getRenderTransform compone perspective, traslación y rotaciones en orden', () => {
+  const shake = createSpringShake();
+  shake.impulse(10, { dirX: 1 });
+  shake.tiltImpulse(1, { dirX: 1, dirY: 1 });
+  shake.update(16);
+
+  const transform = shake.getRenderTransform();
+  assert.ok(transform.startsWith('perspective(900px) translate3d('));
+  assert.ok(transform.indexOf('rotateX(') < transform.indexOf('rotateY('));
+  assert.match(transform, /rotateX\(-?[\d.]+deg\) rotateY\(-?[\d.]+deg\)$/);
+  assert.ok(!transform.includes('scale'), 'sin scale');
+  assert.ok(!transform.includes('skew'), 'sin skew');
+});
+
+test('stop limpia también la inclinación', () => {
+  const shake = createSpringShake();
+  shake.tiltImpulse(1, { dirX: 1, dirY: 1 });
+  shake.update(30);
+  shake.stop();
+
+  assert.equal(shake.getState().rx, 0);
+  assert.equal(shake.getState().ry, 0);
+  assert.equal(shake.getState().vrx, 0);
+  assert.equal(shake.getState().vry, 0);
+});
+
+test('la misión inclina el tablero de forma leve', () => {
+  const container = { style: { transform: '' } };
+  const effects = createEffects(createStubCanvas(), { container });
+
+  effects.handle('mission', {});
+  effects.update(16);
+
+  const transform = container.style.transform;
+  const pitch = /rotateX\((-?[\d.]+)deg\)/.exec(transform);
+  const yaw = /rotateY\((-?[\d.]+)deg\)/.exec(transform);
+  assert.ok(pitch && Math.abs(Number(pitch[1])) > 0, `pitch: ${transform}`);
+  assert.ok(yaw && Math.abs(Number(yaw[1])) > 0, `yaw: ${transform}`);
+});
+
+test('el hard drop sin distancia no inclina y con distancia sí', () => {
+  const container = { style: { transform: '' } };
+  const effects = createEffects(createStubCanvas(), { container });
+
+  effects.handle('harddrop', { type: 'T', cells: CELLS, distance: 0 });
+  effects.update(16);
+  assert.equal(container.style.transform, '');
+
+  effects.handle('harddrop', { type: 'T', cells: CELLS, distance: 6 });
+  effects.update(16);
+  const pitch = /rotateX\((-?[\d.]+)deg\)/.exec(container.style.transform);
+  assert.ok(pitch && Math.abs(Number(pitch[1])) > 0);
+});
+
+test('un Tetris inclina más que una línea y el sentido lateral alterna', () => {
+  const container = { style: { transform: '' } };
+  const effects = createEffects(createStubCanvas(), { container });
+  const readYaw = () => {
+    const match = /rotateY\((-?[\d.]+)deg\)/.exec(container.style.transform);
+    return match ? Number(match[1]) : 0;
+  };
+
+  effects.handle('lines', { rows: [19], colors: [Array(10).fill('I')], count: 1 });
+  effects.update(16);
+  const singleYaw = readYaw();
+  effects.update(50);
+
+  effects.handle('lines', {
+    rows: [16, 17, 18, 19],
+    colors: Array.from({ length: 4 }, () => Array(10).fill('I')),
+    count: 4,
+  });
+  effects.update(16);
+  const tetrisYaw = readYaw();
+
+  assert.ok(Math.abs(tetrisYaw) > Math.abs(singleYaw) * 2, `${tetrisYaw} vs ${singleYaw}`);
+  assert.ok(singleYaw * tetrisYaw < 0, 'el sentido lateral alterna');
+});
+
+test('game over limpia la inclinación en curso', () => {
+  const container = { style: { transform: '' } };
+  const effects = createEffects(createStubCanvas(), { container });
+
+  effects.handle('lines', { rows: [19], colors: [Array(10).fill('I')], count: 4 });
+  effects.update(16);
+  assert.notEqual(container.style.transform, '');
+
+  effects.handle('gameover', {});
+  assert.equal(container.style.transform, '');
+});
+
+test('con movimiento reducido la inclinación no se escribe', () => {
+  const original = globalThis.matchMedia;
+  globalThis.matchMedia = (query) => ({
+    matches: query.includes('prefers-reduced-motion'),
+    addEventListener() {},
+    removeEventListener() {},
+  });
+
+  try {
+    const container = { style: { transform: '' } };
+    const effects = createEffects(createStubCanvas(), { container });
+    effects.handle('mission', {});
+    effects.handle('lines', { rows: [19], colors: [Array(10).fill('I')], count: 4 });
+    effects.update(16);
+    assert.equal(container.style.transform, '');
+  } finally {
+    if (original === undefined) delete globalThis.matchMedia;
+    else globalThis.matchMedia = original;
+  }
 });

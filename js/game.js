@@ -1,5 +1,5 @@
-import { Board } from './board.js?v=019';
-import { createBag, createPiece, getCells, getKicks } from './pieces.js?v=019';
+import { Board } from './board.js?v=020';
+import { createBag, createPiece, getCells, getKicks } from './pieces.js?v=020';
 
 export const GRAVITY_BASE_MS = 1000;
 export const GRAVITY_FACTOR = 0.8;
