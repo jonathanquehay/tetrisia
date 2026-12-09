@@ -1,3 +1,4 @@
 .agents/
+.opencode/
 *.lnk
-*.tmp.opencode/
+*.tmp
