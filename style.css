@@ -18,11 +18,24 @@
   box-sizing: border-box;
 }
 
+/* Los botones no deben disparar el doble toque de zoom del navegador. */
+button {
+  touch-action: manipulation;
+}
+
 html,
 body {
   margin: 0;
   min-height: 100%;
+  touch-action: none;
   overscroll-behavior: none;
+}
+
+html {
+  /* Evita que iOS/Chrome inflen el texto pequeño (font boosting): se veía como
+     si el HUD se ampliara solo al entrar. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 body {
@@ -30,6 +43,9 @@ body {
   --tint-alpha: 0;
   min-height: 100vh;
   min-height: 100dvh;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
   display: grid;
   place-items: center;
   padding:
@@ -625,8 +641,9 @@ kbd {
   }
 
   body {
-    height: 100vh;
-    height: 100dvh;
+    /* Altura fijada por viewport-lock.js: la barra de direcciones de Safari no
+       debe redimensionar el tablero. Sin JS o en escritorio se usa 100dvh. */
+    height: var(--app-height, 100dvh);
     min-height: 0;
     padding:
       max(4px, var(--safe-top))
@@ -913,8 +930,8 @@ kbd {
   }
 
   body {
-    height: 100vh;
-    height: 100dvh;
+    /* Altura fijada por viewport-lock.js (tablet táctil en vertical). */
+    height: var(--app-height, 100dvh);
     min-height: 0;
     padding:
       max(16px, var(--safe-top))
@@ -972,8 +989,8 @@ kbd {
   }
 
   body {
-    height: 100vh;
-    height: 100dvh;
+    /* Altura fijada por viewport-lock.js (móvil táctil en horizontal). */
+    height: var(--app-height, 100dvh);
     min-height: 0;
     padding:
       max(8px, var(--safe-top))

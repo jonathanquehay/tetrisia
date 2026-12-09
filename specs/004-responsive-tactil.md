@@ -290,7 +290,24 @@ En un iPad de 1024 px de alto mide 450 × 900; en uno de 768 px se reduce para q
 
 4.9.5. Los gestos solo se interceptan mientras `game.status === 'playing'`; en game over el toque pasa al overlay para pulsar `Reiniciar`.
 
-4.9.6. `.playfield` usa `touch-action: none`, así el gesto no desplaza la página ni hace zoom. El resto de la página conserva scroll y zoom por pellizco.
+4.9.6. `.playfield` usa `touch-action: none`, así el gesto no desplaza la página ni hace zoom. Desde la fase de bloqueo de zoom también `html` y `body` lo usan, así que la página entera está protegida (ver 4.10).
+
+### 4.10. Zoom, escala y altura fija
+
+4.10.1. El meta viewport añade `maximum-scale=1, user-scalable=no`. Chrome/Android lo respeta y bloquea el pinch y el doble toque; iOS Safari lo ignora desde iOS 10, así que hace falta además lo de 4.10.2.
+
+4.10.2. `js/viewport-lock.js` escucha `gesturestart`, `gesturechange` y `gestureend` en `document` con `{ passive: false }` y llama a `preventDefault()`. Ese es el mecanismo fiable en iOS. También cancela `touchmove` cuando `event.touches.length > 1`, por si el navegador no emite los eventos `gesture*`.
+
+4.10.3. `html, body` llevan `touch-action: none` y `overscroll-behavior: none` sin media query; `html` añade `-webkit-text-size-adjust: 100%` y `text-size-adjust: 100%` para que iOS/Chrome no inflen el texto pequeño; `body` añade `user-select: none`, `-webkit-user-select: none` y `-webkit-touch-callout: none`. Los `button` usan `touch-action: manipulation`. El `contextmenu` y el `dblclick` solo se cancelan sobre `.playfield`, para no romper el clic derecho del resto de la página en escritorio.
+
+4.10.4. Altura fija. Solo con `pointer: coarse`, `createViewportLock` escribe `--app-height` con `Math.round(visualViewport.height)` al cargar y en cada recálculo. Los tres layouts táctiles usan `height: var(--app-height, 100dvh)`. Sin JS o en escritorio manda `100dvh`.
+
+4.10.5. Recálculo. `resize` en `window` y en `visualViewport`: si solo cambia la altura (la barra de direcciones de Safari ocultándose) se ignora; si cambia el ancho más de 1 px o la escala más de 0,01 se vuelve a fijar. `orientationchange` re-fija siempre. Resultado: el tablero no se re-dimensiona a los pocos segundos de entrar.
+
+4.10.6. `visualViewport.width/height` ya vienen en píxeles CSS del área visible, así que un zoom forzado del navegador reduce la altura fijada en vez de duplicar el tamaño del canvas.
+
+4.10.7. Límites: el zoom de página y el tamaño de texto configurados en el propio navegador (Chrome «Forzar zoom», Safari `aA`) no se pueden desactivar desde la página. Es una decisión de accesibilidad del usuario, no un fallo del juego.
+
 
 ### 5. Arquitectura e integración
 
@@ -453,7 +470,7 @@ La emulación táctil se activa con `Emulation.setDeviceMetricsOverride` y `Emul
 
 ### 8.4. Regresión
 
-Siguen pasando las pruebas Node de las fases 001–005 (84 en total, incluidas `tests/touch.test.js` y `tests/missions.test.js`). No se elimina ninguna comprobación; las que dependan de `.panel` o `.layout` se actualizan a la nueva estructura. Los tests de `touch.js` construyen sus propios botones, así que el pad de cuatro botones en `index.html` no rompe las siete acciones soportadas por el módulo.
+Siguen pasando las pruebas Node de las fases 001–005 (95 en total, incluidas `tests/touch.test.js`, `tests/missions.test.js` y `tests/viewport.test.js`). No se elimina ninguna comprobación; las que dependan de `.panel` o `.layout` se actualizan a la nueva estructura. Los tests de `touch.js` construyen sus propios botones, así que el pad de cuatro botones en `index.html` no rompe las siete acciones soportadas por el módulo.
 
 ### 8.5. Rendimiento
 
@@ -473,20 +490,21 @@ Repetir la medición de p95 con música, efectos y pad activos, manteniendo izqu
 | CA-08 | Soft drop se mantiene mientras se pulsa y se corta al soltar; rotar ejecuta una sola acción por pulsación; el hard drop por gesto y las acciones de teclado siguen funcionando. |
 | CA-09 | Dos dedos pueden mover y rotar a la vez; cancelar, perder foco u ocultar la pestaña libera todo sin movimientos atascados. |
 | CA-10 | En game over el pad se deshabilita y el botón `Reiniciar` funciona igual que `R`; `touch.sync()` mantiene el soporte de `aria-disabled` para hold si se vuelve a añadir al marcado. |
-| CA-11 | El tablero y el pad no provocan scroll, zoom por doble toque, selección ni menú contextual; el zoom por pellizco sigue disponible fuera de ellos. |
+| CA-11 | La página no provoca scroll, zoom por pinch ni doble toque, selección ni menú contextual sobre el tablero; `maximum-scale=1`, `touch-action: none` y los eventos `gesture*` cancelados lo garantizan. |
 | CA-12 | Las safe areas se respetan en notch y barra de gestos; nada queda cortado por arriba ni por abajo. |
 | CA-13 | Girar el dispositivo recompone el layout sin reiniciar ni perder la partida. |
-| CA-14 | Con zoom al 200 % o texto grande no hay scroll horizontal ni solapamientos; si el alto se reduce, el tablero se encoge antes que permitir scroll. |
+| CA-14 | Con texto grande del navegador no hay scroll horizontal ni solapamientos; si el alto se reduce, el tablero se encoge antes que permitir scroll. |
 | CA-15 | Cada botón tiene nombre accesible, el game over se anuncia una vez y `prefers-reduced-motion` elimina la animación de pulsación sin perder el estado visual. |
 | CA-16 | Con pad, efectos y audio activos el p95 se mantiene ≤ 16,8 ms a DPR 1 y `touch.update` no hace trabajo DOM por frame. |
-| CA-17 | Pasan las 84 pruebas Node y las comprobaciones de navegador (33/33 en 390 × 844, 360 × 640, 320 × 568, 768 × 1024, 844 × 390 y 1280 × 1000); la consola queda limpia. |
+| CA-17 | Pasan las 95 pruebas Node y las comprobaciones de navegador (33/33 en 390 × 844, 360 × 640, 320 × 568, 768 × 1024, 844 × 390 y 1280 × 1000); la consola queda limpia. |
+| CA-18 | Tras un pinch o un doble toque, `visualViewport.scale` sigue en 1; al crecer la altura de la barra de direcciones el tablero no cambia de tamaño y gira correctamente al rotar el dispositivo. |
 
 ## 10. Verificación
 
 10.1. Pruebas Node:
 
 ```powershell
-node --experimental-default-type=module --test tests/core.test.js tests/input.test.js tests/effects.test.js tests/audio.test.js tests/touch.test.js tests/missions.test.js
+node --experimental-default-type=module --test tests/core.test.js tests/input.test.js tests/effects.test.js tests/audio.test.js tests/touch.test.js tests/missions.test.js tests/viewport.test.js
 ```
 
 10.2. Un solo grupo: añadir `--test-name-pattern="touch"` o el patrón correspondiente antes de las rutas.
@@ -507,6 +525,8 @@ python -m http.server 8000
 - dos toques simultáneos;
 - game over y reinicio táctil;
 - `aria-disabled`, foco y lector de pantalla;
+- pinch y doble toque no cambian `visualViewport.scale`;
+- la altura de la barra de direcciones no redimensiona el tablero y girar sí lo recompone;
 - consola sin errores.
 
 10.5. Rendimiento: medir p95 con pad, música y efectos activos y comparar con 16,8 ms a DPR 1.

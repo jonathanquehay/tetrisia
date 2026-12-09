@@ -1,15 +1,20 @@
-import { Game } from './game.js?v=012';
-import { createEffects } from './effects.js?v=012';
-import { createInput } from './input.js?v=012';
-import { createAudio } from './audio.js?v=012';
-import { createTouchControls } from './touch.js?v=012';
-import { createBoardRenderer, createPreviewRenderer } from './render.js?v=012';
-import { createMissionTracker } from './missions.js?v=012';
+import { Game } from './game.js?v=013';
+import { createEffects } from './effects.js?v=013';
+import { createInput } from './input.js?v=013';
+import { createAudio } from './audio.js?v=013';
+import { createTouchControls } from './touch.js?v=013';
+import { createBoardRenderer, createPreviewRenderer } from './render.js?v=013';
+import { createMissionTracker } from './missions.js?v=013';
+import { createViewportLock } from './viewport-lock.js?v=013';
 
 const game = new Game();
 
 const playfield = document.querySelector('.playfield');
 const boardArea = document.querySelector('.board-area');
+
+// Antes de medir el tablero: fija la altura táctil y bloquea el zoom del
+// navegador (pinch, doble toque, menú contextual por pulsación larga).
+const viewportLock = createViewportLock({ surface: playfield });
 
 const boardRenderer = createBoardRenderer(document.getElementById('board'), { cellSize: 30 });
 const effects = createEffects(document.getElementById('effects'), {
@@ -107,7 +112,7 @@ game.on('reset', syncMusicState);
 audio.setMusicState('playing');
 
 // Handle de depuración para verificación manual y pruebas de navegador.
-globalThis.__tetris = { game, effects, audio, boardRenderer, missions };
+globalThis.__tetris = { game, effects, audio, boardRenderer, missions, viewportLock };
 const nextRenderer = createPreviewRenderer(document.getElementById('next'), {
   cellSize: 22,
   columns: 4,
