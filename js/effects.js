@@ -1,4 +1,4 @@
-import { COLORS, SHAPES } from './pieces.js?v=013';
+import { COLORS, SHAPES } from './pieces.js?v=016';
 
 const FALLBACK_COLOR = '#8a97a8';
 const DEFAULT_MAX_PARTICLES = 420;
@@ -16,6 +16,7 @@ const SPAWN_BUDGET = {
   lines: 120,
   harddrop: 12,
   mission: 90,
+  beat: 8,
 };
 
 function clamp(value, min, max) {
@@ -171,6 +172,7 @@ export function createEffects(canvas, {
   let textCursor = 0;
   let spawnBudget = 0;
   let elapsed = 0;
+  let pulseValue = 0;
   let lastTransform = '';
 
   let reduced = typeof globalThis.matchMedia === 'function'
@@ -688,9 +690,11 @@ export function createEffects(canvas, {
     container.style.transform = next;
   }
 
-  function update(dt) {
+  function update(dt, options = {}) {
     const delta = Number.isFinite(dt) && dt > 0 ? Math.min(dt, MAX_DELTA_MS) : 0;
     elapsed = (elapsed + delta) % 1000000;
+    const nextPulse = Number(options.pulse);
+    pulseValue = Number.isFinite(nextPulse) ? clamp(nextPulse, 0, 1) : pulseValue;
     updateShake(delta);
     updateFlashes(delta);
     updateTrails(delta);
@@ -714,7 +718,11 @@ export function createEffects(canvas, {
 
   function drawGhost() {
     if (!ghost.active) return;
-    const pulse = reduced ? 0.3 : 0.36 + 0.14 * Math.sin(elapsed / 250);
+    // Pulso global (BPM) cuando existe; fallback al seno local.
+    const beatPulse = reduced ? 0 : pulseValue;
+    const pulse = reduced
+      ? 0.3
+      : (beatPulse > 0.001 ? 0.32 + beatPulse * 0.28 : 0.36 + 0.14 * Math.sin(elapsed / 250));
     const inset = 0.5;
     ctx.save();
     ctx.strokeStyle = ghost.color;
@@ -906,12 +914,36 @@ export function createEffects(canvas, {
     ghost.active = false;
     ghost.cells.length = 0;
     elapsed = 0;
+    pulseValue = 0;
     spawnBudget = 0;
     recycleCursor = 0;
     flashCursor = 0;
     trailCursor = 0;
     textCursor = 0;
     resetFreeList();
+  }
+
+  function beatBurst(payload = {}) {
+    if (reduced) return;
+    // Pulso ambiental muy sutil: base para capas visuales sincronizadas al BPM.
+    const strength = clamp(Number(payload.strength) || 0.5, 0, 1);
+    const count = Math.max(2, Math.round(4 * strength));
+    const color = '#7ec4d4';
+    for (let i = 0; i < count; i += 1) {
+      spawnParticle({
+        x: randomBetween(width * 0.15, width * 0.85),
+        y: randomBetween(height * 0.1, height * 0.35),
+        vx: randomBetween(-10, 10),
+        vy: randomBetween(8, 28),
+        gravity: 0,
+        drag: 0.8,
+        life: randomBetween(260, 420),
+        size: randomBetween(1.5, 2.6),
+        opacity: 0.18 + strength * 0.12,
+        color,
+        kind: 'spark',
+      });
+    }
   }
 
   function handle(name, payload) {
@@ -931,6 +963,9 @@ export function createEffects(canvas, {
         break;
       case 'harddrop':
         hardDropTrail(payload ?? {});
+        break;
+      case 'beat':
+        beatBurst(payload ?? {});
         break;
       case 'gameover':
       case 'reset':
@@ -980,6 +1015,7 @@ export function createEffects(canvas, {
       maxTexts: texts.length,
       activeTexts: getFloatingTextCount(),
       sprites: spriteCache.size,
+      pulse: pulseValue,
       width,
       height,
       columns,

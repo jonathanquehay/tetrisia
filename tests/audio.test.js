@@ -67,7 +67,9 @@ function createFakeContext() {
         disconnect() {
           stats.disconnects += 1;
         },
-        start() {
+        startTime: null,
+        start(time) {
+          this.startTime = time;
           stats.starts += 1;
         },
         stop() {
@@ -346,10 +348,10 @@ test('move respeta el intervalo mínimo y la ventana por frame', () => {
   assert.equal(audio.play('move'), true);
   advance(30);
   assert.equal(audio.play('move'), false);
-  advance(30);
+  advance(140); // cruza la siguiente semicorchea (BPM 112 => 133.9ms)
   assert.equal(audio.play('move'), true);
 
-  advance(100);
+  advance(200);
   const results = ['move', 'rotate', 'hold', 'lock', 'harddrop']
     .map((cue) => audio.play(cue));
   assert.deepEqual(results, [true, true, true, true, false]);
@@ -384,9 +386,10 @@ test('cada cue se limita a tres voces simultáneas', () => {
   const { audio, advanceClock } = setup();
   audio.unlock();
 
+  // harddrop no se cuantiza; usamos un cue con solapamiento real.
   for (let i = 0; i < 6; i += 1) {
     advanceClock(50);
-    assert.equal(audio.play('rotate'), true);
+    assert.equal(audio.play('harddrop'), true);
   }
   assert.equal(audio.getState().voices, 3);
 });
@@ -490,4 +493,48 @@ test('destroy cancela el planificador, cierra el contexto y libera listeners', (
   assert.equal(doc.listenerCount, 0);
   assert.equal(audio.getState().unlocked, false);
   assert.equal(audio.play('move'), false);
+});
+
+
+
+
+test('move y rotate se cuantizan a la siguiente semicorchea y colapsan por step', () => {
+  const { audio, ctx, advanceClock } = setup();
+  audio.unlock();
+  ctx.currentTime = 0.01; // justo despues de un step
+  advanceClock(10);
+
+  assert.equal(audio.play('move'), true);
+  const first = ctx.stats.oscillators.at(-1);
+  // step ~0.1339s (BPM 112), next step at 0.1339..., delay 0.1239s => start en ~0.1339
+  assert.ok(first.startTime >= 0.13 && first.startTime <= 0.14);
+
+  // mismo step: se colapsa (aunque pase el repeat minimo)
+  ctx.currentTime = 0.02;
+  advanceClock(80);
+  const before = ctx.stats.oscillators.length;
+  assert.equal(audio.play('move'), false);
+  assert.equal(ctx.stats.oscillators.length, before);
+
+  // siguiente step: vuelve a sonar
+  ctx.currentTime = 0.14;
+  advanceClock(140);
+  assert.equal(audio.play('move'), true);
+});
+
+test('harddrop no se cuantiza', () => {
+  const { audio, ctx } = setup();
+  audio.unlock();
+  ctx.currentTime = 0.01;
+  assert.equal(audio.play('harddrop'), true);
+  const first = ctx.stats.oscillators[0];
+  assert.ok(first.startTime < 0.03);
+});
+
+test('getState expone bpm y step de musica', () => {
+  const { audio } = setup();
+  const state = audio.getState();
+  assert.equal(state.bpm, 112);
+  assert.equal(state.musicStep, 0);
+  assert.ok(state.musicStepSeconds > 0.13 && state.musicStepSeconds < 0.14);
 });

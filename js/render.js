@@ -1,4 +1,4 @@
-import { COLORS, SHAPES, getCells } from './pieces.js?v=013';
+import { COLORS, SHAPES, getCells } from './pieces.js?v=016';
 
 const BACKGROUND_TOP = '#131b28';
 const BACKGROUND_BOTTOM = '#0b1119';
@@ -11,20 +11,32 @@ function getPixelRatio() {
 }
 
 function parseColor(color) {
-  const hex = color.replace('#', '');
-  const value = hex.length === 3
+  if (typeof color !== 'string') return [120, 120, 120];
+  const rgb = color.match(/rgba?\(([^)]+)\)/i);
+  if (rgb) {
+    const parts = rgb[1].trim().split(/[\s,/]+/).map(Number);
+    return [
+      Number.isFinite(parts[0]) ? parts[0] : 120,
+      Number.isFinite(parts[1]) ? parts[1] : 120,
+      Number.isFinite(parts[2]) ? parts[2] : 120,
+    ];
+  }
+  const hex = color.replace('#', '').trim();
+  const normalized = hex.length === 3
     ? hex.split('').map((part) => part + part).join('')
-    : hex.padEnd(6, '0');
-  return [
-    parseInt(value.slice(0, 2), 16),
-    parseInt(value.slice(2, 4), 16),
-    parseInt(value.slice(4, 6), 16),
+    : hex.padEnd(6, '0').slice(0, 6);
+  const value = [
+    parseInt(normalized.slice(0, 2), 16),
+    parseInt(normalized.slice(2, 4), 16),
+    parseInt(normalized.slice(4, 6), 16),
   ];
+  return value.map((n) => (Number.isFinite(n) ? n : 120));
 }
 
 function mix(color, [tr, tg, tb], amount) {
   const [r, g, b] = parseColor(color);
-  const blend = (from, to) => Math.round(from + (to - from) * amount);
+  const t = Math.max(0, Math.min(1, Number(amount) || 0));
+  const blend = (from, to) => Math.round(from + (to - from) * t);
   return `rgb(${blend(r, tr)} ${blend(g, tg)} ${blend(b, tb)})`;
 }
 
@@ -126,13 +138,14 @@ export function createBoardRenderer(canvas, { cellSize = 30, columns = 10, rows 
   const height = rows * cellSize;
   const ctx = prepareCanvas(canvas, width, height);
 
-  function drawBackground() {
+  function drawBackground(pulse = 0) {
     const gradient = ctx.createLinearGradient(0, 0, 0, height);
     gradient.addColorStop(0, BACKGROUND_TOP);
     gradient.addColorStop(1, BACKGROUND_BOTTOM);
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, width, height);
 
+    const glowAlpha = 0.06 + pulse * 0.045;
     const glow = ctx.createRadialGradient(
       width / 2,
       height * 0.12,
@@ -141,10 +154,19 @@ export function createBoardRenderer(canvas, { cellSize = 30, columns = 10, rows 
       height * 0.12,
       height * 0.8,
     );
-    glow.addColorStop(0, 'rgba(126, 196, 212, 0.06)');
+    glow.addColorStop(0, `rgba(126, 196, 212, ${glowAlpha.toFixed(4)})`);
     glow.addColorStop(1, 'rgba(126, 196, 212, 0)');
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, width, height);
+
+    // Latido sutil en el fondo: un velo bajo que respira con el BPM.
+    if (pulse > 0.001) {
+      ctx.save();
+      ctx.globalAlpha = pulse * 0.08;
+      ctx.fillStyle = 'rgba(126, 196, 212, 0.12)';
+      ctx.fillRect(0, 0, width, height);
+      ctx.restore();
+    }
 
     ctx.strokeStyle = GRID_LINE;
     ctx.lineWidth = 1;
@@ -162,9 +184,12 @@ export function createBoardRenderer(canvas, { cellSize = 30, columns = 10, rows 
     ctx.stroke();
   }
 
-  function draw(game) {
+  function draw(game, options = {}) {
+    const pulse = options && options.reducedMotion ? 0 : Math.max(0, Math.min(1, Number(options.pulse) || 0));
+    // Filas que se dibuja la pieza activa por encima de su posición real (0–1).
+    const offsetY = Math.max(0, Math.min(1, Number(options.offsetY) || 0));
     ctx.clearRect(0, 0, width, height);
-    drawBackground();
+    drawBackground(pulse);
 
     for (let y = 0; y < rows; y += 1) {
       const row = game.board.grid[y];
@@ -178,7 +203,9 @@ export function createBoardRenderer(canvas, { cellSize = 30, columns = 10, rows 
 
     if (!game.active) return;
 
-    const color = COLORS[game.active.type] ?? FALLBACK_COLOR;
+    const baseColor = COLORS[game.active.type] ?? FALLBACK_COLOR;
+    // La pieza activa late sutilmente; las piezas bloqueadas quedan quietas.
+    const color = pulse > 0.001 ? lighten(baseColor, pulse * 0.12) : baseColor;
     const cells = getCells(game.active);
     const ghostY = game.getGhostY();
 
@@ -193,7 +220,7 @@ export function createBoardRenderer(canvas, { cellSize = 30, columns = 10, rows 
 
     for (const cell of cells) {
       if (cell.y >= 0) {
-        drawCell(ctx, cell.x * cellSize, cell.y * cellSize, cellSize, color);
+        drawCell(ctx, cell.x * cellSize, (cell.y - offsetY) * cellSize, cellSize, color);
       }
     }
   }

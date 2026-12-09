@@ -1,11 +1,13 @@
-import { Game } from './game.js?v=013';
-import { createEffects } from './effects.js?v=013';
-import { createInput } from './input.js?v=013';
-import { createAudio } from './audio.js?v=013';
-import { createTouchControls } from './touch.js?v=013';
-import { createBoardRenderer, createPreviewRenderer } from './render.js?v=013';
-import { createMissionTracker } from './missions.js?v=013';
-import { createViewportLock } from './viewport-lock.js?v=013';
+import { Game } from './game.js?v=016';
+import { createEffects } from './effects.js?v=016';
+import { createInput } from './input.js?v=016';
+import { createAudio } from './audio.js?v=016';
+import { createTouchControls } from './touch.js?v=016';
+import { createBoardRenderer, createPreviewRenderer } from './render.js?v=016';
+import { createMissionTracker } from './missions.js?v=016';
+import { createViewportLock } from './viewport-lock.js?v=016';
+import { createPulse } from './pulse.js?v=016';
+import { createFallMotion } from './fall-motion.js?v=016';
 
 const game = new Game();
 
@@ -71,6 +73,12 @@ syncCanvasSize();
 
 const audio = createAudio();
 const missions = createMissionTracker();
+const pulse = createPulse();
+// Descenso fluido: interpola solo el dibujo de la pieza activa.
+const fallMotion = createFallMotion();
+const reducedMotionQuery = typeof globalThis.matchMedia === 'function'
+  ? globalThis.matchMedia('(prefers-reduced-motion: reduce)')
+  : null;
 let missionState = missions.getProgress();
 let missionToastTimer = null;
 
@@ -112,7 +120,7 @@ game.on('reset', syncMusicState);
 audio.setMusicState('playing');
 
 // Handle de depuración para verificación manual y pruebas de navegador.
-globalThis.__tetris = { game, effects, audio, boardRenderer, missions, viewportLock };
+globalThis.__tetris = { game, effects, audio, boardRenderer, missions, pulse, viewportLock };
 const nextRenderer = createPreviewRenderer(document.getElementById('next'), {
   cellSize: 22,
   columns: 4,
@@ -301,9 +309,22 @@ let touch = null;
 function renderFrame(dt) {
   if (input) input.update(dt);
   if (touch) touch.update(dt);
-  boardRenderer.draw(game);
+
+  const pulseState = pulse.update(dt);
+  const reducedMotion = reducedMotionQuery ? reducedMotionQuery.matches : false;
+  const pulseValue = reducedMotion ? 0 : pulseState.value;
+  if (!reducedMotion && pulseState.beatCrossed && game.status === 'playing') {
+    // Pulso ambiental discreto al beat (base para capas visuales/musicales).
+    effects.handle('beat', { strength: 0.45, beat: pulseState.beat });
+  }
+
+  // El descenso se dibuja hasta una fila por encima y se desliza en 60 ms; la
+  // simulación ya movió la pieza, solo cambia el píxel.
+  const offsetY = fallMotion.update(game, dt, { reducedMotion });
+
+  boardRenderer.draw(game, { pulse: pulseValue, reducedMotion, offsetY });
   effects.syncGhost(game);
-  effects.update(dt);
+  effects.update(dt, { pulse: pulseValue });
   effects.draw();
   syncHud();
 }
@@ -318,6 +339,8 @@ function afterRestart() {
   if (input) input.releaseAll();
   if (touch) touch.releaseAll();
   effects.reset();
+  pulse.reset();
+  fallMotion.reset();
   if (game.frameId === null) game.startLoop({ onFrame: renderFrame });
 }
 
@@ -335,6 +358,8 @@ touch = createTouchControls(game, {
 if (globalThis.__tetris) {
   globalThis.__tetris.touch = touch;
   globalThis.__tetris.syncCanvasSize = syncCanvasSize;
+  globalThis.__tetris.pulse = pulse;
+  globalThis.__tetris.fallMotion = fallMotion;
 }
 
 game.on('gameover', () => {

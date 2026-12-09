@@ -1,3 +1,5 @@
+import { BPM as PULSE_BPM, nextStepDelaySeconds, stepSeconds } from './pulse.js?v=016';
+
 const STORAGE_KEY = 'tetris:muted';
 const MASTER_LEVEL = 0.9;
 const SFX_LEVEL = 0.55;
@@ -47,8 +49,13 @@ const REPEAT_MS = {
   tetris: 120,
 };
 
-const BPM = 112;
-const STEP_SECONDS = 60 / BPM / 4;
+// Move/rotate se cuantizan al ritmo: la jugada ocurre al instante, el sonido
+// cae en la siguiente semicorchea (con una gracia pequeña para no sentir retraso).
+const QUANTIZED_CUES = new Set(['move', 'rotate']);
+const QUANTIZE_GRACE_SECONDS = 0.03;
+
+export const BPM = PULSE_BPM;
+export const STEP_SECONDS = stepSeconds(BPM);
 const STEPS_PER_BAR = 16;
 const BARS = 8;
 const MUSIC_STEPS = STEPS_PER_BAR * BARS;
@@ -274,11 +281,11 @@ export function createAudio({
   }
 
   const CUES = {
-    move() {
-      return [startTone({ freq: 300, toFreq: 280, type: 'square', duration: 0.04, gain: 0.07, filter: 1400 })];
+    move(payload = {}) {
+      return [startTone({ freq: 300, toFreq: 280, type: 'square', duration: 0.04, gain: 0.07, filter: 1400, at: payload.__at ?? null })];
     },
-    rotate() {
-      return [startTone({ freq: 380, toFreq: 620, type: 'triangle', duration: 0.06, gain: 0.12, filter: 2400 })];
+    rotate(payload = {}) {
+      return [startTone({ freq: 380, toFreq: 620, type: 'triangle', duration: 0.06, gain: 0.12, filter: 2400, at: payload.__at ?? null })];
     },
     hold() {
       return [
@@ -384,7 +391,7 @@ export function createAudio({
     if (repeat) {
       const last = lastPlay.get(cue) ?? -Infinity;
       if (stamp - last < repeat) return false;
-      lastPlay.set(cue, stamp);
+      // lastPlay se confirma tras pasar el resto de guardas.
     }
 
     if (stamp - windowStart >= WINDOW_MS) {
@@ -392,7 +399,6 @@ export function createAudio({
       windowCount = 0;
     }
     if (windowCount >= MAX_PER_WINDOW) return false;
-    windowCount += 1;
 
     if (cue === 'restart') {
       for (const voice of [...voices]) {
@@ -403,14 +409,31 @@ export function createAudio({
     const priority = CUE_PRIORITY[cue] ?? 1;
     if (!allowVoice(cue, priority)) return false;
 
+    // Cuantización rítmica: move/rotate caen en la siguiente semicorchea.
+    // La jugada ya ocurrió; solo se retrasa el sonido. Si ya hay un disparo
+    // para el mismo step, se colapsa (DAS/ARR no ametralla).
+    let quantizedAt = null;
+    let quantizeKey = null;
+    if (QUANTIZED_CUES.has(cue) && ctx) {
+      const delay = nextStepDelaySeconds(ctx.currentTime, BPM, QUANTIZE_GRACE_SECONDS);
+      quantizedAt = ctx.currentTime + delay;
+      quantizeKey = Math.round(quantizedAt / STEP_SECONDS);
+      const prevKey = lastPlay.get('__qstep__' + cue);
+      if (prevKey === quantizeKey) return false;
+    }
+
     let parts = [];
     try {
-      parts = (CUES[cue](payload) ?? []).filter(Boolean);
+      parts = (CUES[cue]({ ...payload, __at: quantizedAt }) ?? []).filter(Boolean);
     } catch {
       return false;
     }
     if (parts.length === 0) return false;
 
+    if (quantizeKey !== null) lastPlay.set('__qstep__' + cue, quantizeKey);
+
+    if (repeat) lastPlay.set(cue, stamp);
+    windowCount += 1;
     pruneVoices();
     const end = Math.max(...parts.map((part) => part.end));
     voices.push({
@@ -753,6 +776,9 @@ export function createAudio({
       voices: voices.length,
       musicState: music.state,
       musicGain: musicBus ? musicBus.gain.value : MUSIC_LEVEL,
+      bpm: BPM,
+      musicStep: music.step,
+      musicStepSeconds: STEP_SECONDS,
     };
   }
 
