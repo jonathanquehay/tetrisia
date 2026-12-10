@@ -36,6 +36,7 @@ const CUE_PRIORITY = {
   line: 6,
   levelup: 9,
   mission: 8,
+  eraUnlock: 9,
   tetris: 10,
   gameover: 11,
 };
@@ -132,6 +133,7 @@ export function createAudio({
   let muted = readMuted(storage);
   let windowStart = -Infinity;
   let windowCount = 0;
+  let era = 'arcade';
 
   const voices = [];
   const lastPlay = new Map();
@@ -305,6 +307,14 @@ export function createAudio({
         startNoise({ duration: 0.1, gain: 0.07, filter: 1800 }),
       ];
     },
+    eraUnlock(payload = {}) {
+      const retro = (payload.era || era) === 'retro';
+      const freqs = retro ? [330, 440, 660, 880] : [440, 660, 880, 1320];
+      return [
+        ...arpeggio(freqs, 0.055, 0.11, retro ? 'square' : 'sawtooth'),
+        startNoise({ duration: 0.12, gain: 0.06, filter: 2600, mode: 'bandpass' }),
+      ];
+    },
     line(payload = {}) {
       const count = clamp(Math.floor(Number(payload.count) || 1), 1, 3);
       const notes = [659.25, 783.99, 987.77, 1318.51].slice(0, count + 1);
@@ -335,6 +345,7 @@ export function createAudio({
 
   function normalizeCue(name, payload) {
     if (name === 'lines') return payload && payload.count === 4 ? 'tetris' : 'line';
+    if (name === 'eraUnlock') return 'eraUnlock';
     return name;
   }
 
@@ -600,6 +611,12 @@ export function createAudio({
     music.timer = scheduler(tickMusic, 25);
   }
 
+  function setEra(nextEra) {
+    if (typeof nextEra === 'string' && nextEra) era = nextEra;
+    return era;
+  }
+  function getEra() { return era; }
+
   function setMusicState(state) {
     if (!MUSIC_STATES.has(state) || music.state === state) return music.state;
     const wasActive = music.state === 'playing' || music.state === 'danger';
@@ -827,6 +844,8 @@ export function createAudio({
     toggleMute,
     isMuted,
     setMusicState,
+    setEra,
+    getEra,
     getState,
     destroy,
   };

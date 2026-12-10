@@ -153,6 +153,7 @@ export function createEffects(canvas, {
     throw new Error('A valid canvas is required');
   }
 
+  let theme = null;
   const safeMax = clamp(Math.floor(Number(maxParticles) || DEFAULT_MAX_PARTICLES), 80, 1200);
   const { ctx } = prepareCanvas(canvas, width, height);
   let ratio = getPixelRatio();
@@ -947,7 +948,10 @@ export function createEffects(canvas, {
     for (const text of texts) text.active = false;
   }
 
-  function reset() {
+  function setTheme(next) { theme = next || null; return theme; }
+  function getTheme() { return theme; }
+
+function reset() {
     clearTransient();
     stopShake();
     ghost.active = false;
@@ -999,6 +1003,11 @@ export function createEffects(canvas, {
         break;
       case 'mission':
         missionBurst();
+        break;
+      case 'eraUnlock':
+        missionBurst();
+        triggerShake(16, { dirX: 0.2, dirY: 0.2 });
+        triggerTilt(1.3, { dirX: 0.1, dirY: 0.2 });
         break;
       case 'harddrop':
         hardDropTrail(payload ?? {});
@@ -1065,6 +1074,8 @@ export function createEffects(canvas, {
 
   return {
     handle,
+    setTheme,
+    getTheme,
     syncGhost,
     resize,
     update,

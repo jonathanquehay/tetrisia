@@ -6,13 +6,13 @@
   <meta name="color-scheme" content="dark">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22 fill=%22%23e94560%22>T</text></svg>">
   <title>Tetris</title>
-  <link rel="stylesheet" href="style.css?v=016">
+  <link rel="stylesheet" href="style.css?v=023">
 </head>
 <body>
   <main class="app">
     <header class="masthead">
       <h1>Tetris</h1>
-      <p class="tagline">SRS · 7-bag · canvas</p>
+      <p class="tagline">SRS · 7-bag · eras</p>
     </header>
 
     <div class="layout">
@@ -23,6 +23,7 @@
             <canvas id="effects" width="300" height="600" aria-hidden="true"></canvas>
           </div>
           <p class="mission-toast" id="mission-toast" role="status" aria-live="polite" hidden>Misión cumplida</p>
+          <div class="era-toast" id="era-toast" aria-live="polite" hidden></div>
           <div class="overlay" id="overlay" role="alert" hidden>
             <p class="overlay__title">Game Over</p>
             <p class="overlay__score">Puntuación <strong id="final-score">0</strong></p>
@@ -152,6 +153,6 @@
   </main>
 
   <noscript>Este juego necesita JavaScript para funcionar.</noscript>
-  <script type="module" src="js/main.js?v=022"></script>
+  <script type="module" src="js/main.js?v=023"></script>
 </body>
 </html>

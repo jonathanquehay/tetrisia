@@ -1,5 +1,5 @@
-import { Board } from './board.js?v=022';
-import { createBag, createPiece, getCells, getKicks } from './pieces.js?v=022';
+import { Board } from './board.js?v=023';
+import { createBag, createPiece, getCells, getKicks } from './pieces.js?v=023';
 
 export const GRAVITY_BASE_MS = 1000;
 export const GRAVITY_FACTOR = 0.8;
@@ -35,6 +35,7 @@ export class Game {
     this._cancelFrame = null;
     this._isHidden = defaultIsHidden;
     this._listeners = new Map();
+    this.transitioning = false;
     this.reset();
   }
 
@@ -78,13 +79,57 @@ export class Game {
     this.combo = 0;
     this.elapsed = 0;
     this.status = 'playing';
+    this.transitioning = false;
     this.gravityAccumulator = 0;
     this.lockTimer = 0;
     this.lockResets = 0;
     this.softDrop = false;
     this.spawnNext();
-    this.emit('reset', { level: this.level });
+    this.emit('reset', { level: this.level, score: this.score, lines: this.lines });
     return this;
+  }
+
+  // Reinicia la ronda por umbral de era: conserva la sesion pero deja score/lineas/
+  // nivel/combo/mision en cero y el tablero vacio.
+  startEraRound({ resetHold = true, emit = true } = {}) {
+    this.board.reset();
+    this.bag = [];
+    this.queue = [];
+    this.fillQueue(2);
+    this.active = null;
+    if (resetHold) {
+      this.holdType = null;
+      this.canHold = true;
+    }
+    this.score = 0;
+    this.level = 1;
+    this.lines = 0;
+    this.combo = 0;
+    this.gravityAccumulator = 0;
+    this.lockTimer = 0;
+    this.lockResets = 0;
+    this.softDrop = false;
+    if (!this.transitioning) this.status = 'playing';
+    this.spawnNext();
+    if (emit) this.emit('eraRoundReset', { level: this.level, score: this.score, lines: this.lines });
+    return this;
+  }
+
+  beginTransition() {
+    if (this.status !== 'playing' || this.transitioning) return false;
+    this.transitioning = true;
+    this.status = 'transition';
+    this.softDrop = false;
+    this.emit('transitionstart', {});
+    return true;
+  }
+
+  endTransition() {
+    if (!this.transitioning && this.status !== 'transition') return false;
+    this.transitioning = false;
+    if (this.status === 'transition') this.status = 'playing';
+    this.emit('transitionend', {});
+    return true;
   }
 
   start() {
@@ -138,7 +183,7 @@ export class Game {
   }
 
   isPlayable() {
-    return this.status === 'playing' && this.active !== null;
+    return this.status === 'playing' && this.active !== null && !this.transitioning;
   }
 
   canPlaceActive() {
